@@ -1,0 +1,111 @@
+@import "tailwindcss";
+
+@theme {
+  --color-beige-100: #f5f7f0;
+  --color-beige-200: #e8ebdf;
+  --color-beige-300: #dadfce;
+  --color-beige-400: #cdd3bd;
+  --color-beige-500: #c3c39f;
+  --color-beige-600: #b0b08f;
+  --color-beige-700: #9d9d7f;
+
+  --color-forest-100: #e8f0e3;
+  --color-forest-200: #d1e1c7;
+  --color-forest-300: #bad1ab;
+  --color-forest-400: #a3c28f;
+  --color-forest-500: #5a8c2b;
+  --color-forest-600: #486f22;
+  --color-forest-700: #365219;
+  --color-forest-800: #243611;
+  --color-forest-900: #121908;
+
+  --color-chocolate-100: #5a5a54;
+  --color-chocolate-200: #4d4d47;
+  --color-chocolate-300: #40403a;
+  --color-chocolate-400: #33332d;
+  --color-chocolate-500: #33332a;
+  --color-chocolate-600: #262621;
+  --color-chocolate-700: #1a1a17;
+
+  --font-sans: 'Questrial', sans-serif;
+
+  --spacing-128: 32rem;
+  --spacing-144: 36rem;
+
+  --radius-xl: 1rem;
+  --radius-2xl: 1.5rem;
+}
+
+@layer base {
+  body {
+    background-color: #f5f7f0;
+    color: #33332a;
+  }
+}
+
+@layer utilities {
+  .hero-pattern {
+    background-image: radial-gradient(
+      circle at 25% 50%,
+      rgba(90, 140, 43, 0.1) 0%,
+      rgba(245, 247, 240, 0) 50%
+    );
+  }
+
+  .parallax-hero {
+    background-attachment: fixed;
+    background-position: center;
+    background-repeat: no-repeat;
+    background-size: cover;
+  }
+
+  .card-hover {
+    transition: all 0.3s ease;
+  }
+
+  .card-hover:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+  }
+
+  .btn-primary {
+    transition: all 0.3s ease;
+  }
+
+  .btn-primary:hover {
+    transform: translateY(-2px);
+  }
+
+  .section-padding {
+    padding-top: 5rem;
+    padding-bottom: 5rem;
+  }
+
+  @media (min-width: 1024px) {
+    .section-padding {
+      padding-top: 7rem;
+      padding-bottom: 7rem;
+    }
+  }
+
+  .testimonials-scroll-container {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #5a8c2b #e8ebdf;
+    padding-bottom: 1rem;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .testimonials-scroll-container::-webkit-scrollbar { height: 8px; }
+  .testimonials-scroll-container::-webkit-scrollbar-track {
+    background: #e8ebdf;
+    border-radius: 10px;
+  }
+  .testimonials-scroll-container::-webkit-scrollbar-thumb {
+    background: #5a8c2b;
+    border-radius: 10px;
+  }
+  .testimonials-scroll-container::-webkit-scrollbar-thumb:hover {
+    background: #486f22;
+  }
+}
