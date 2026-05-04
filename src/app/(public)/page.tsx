@@ -43,7 +43,7 @@ const COURSES = [
 
 function CheckIcon() {
   return (
-    <svg className="h-5 w-5 text-forest-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+    <svg className="h-5 w-5 text-forest-500 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
     </svg>
   )
@@ -53,9 +53,9 @@ function TestimonialCard({ name, course, text }: { name: string; course: string;
   const [expanded, setExpanded] = useState(false)
   const initials = name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
   return (
-    <div className="bg-beige-100 p-8 rounded-2xl shadow-lg card-hover flex-shrink-0 w-[380px] max-[640px]:w-[300px] flex flex-col">
+    <div className="bg-beige-100 p-8 rounded-2xl shadow-lg card-hover shrink-0 w-95 max-[640px]:w-75 flex flex-col">
       <div className="flex items-center mb-6">
-        <div className="w-14 h-14 bg-forest-100 rounded-full flex items-center justify-center mr-4 flex-shrink-0">
+        <div className="w-14 h-14 bg-forest-100 rounded-full flex items-center justify-center mr-4 shrink-0">
           <span className="text-forest-600 font-bold text-xl">{initials}</span>
         </div>
         <div>
@@ -289,7 +289,7 @@ export default function HomePage() {
   return (
     <>
       {/* Hero */}
-      <section id="home" className="relative min-h-screen flex items-center justify-center parallax-hero" style={{ backgroundImage: 'url(/images/cover.png)' }}>
+      <section id="home" className="relative min-h-screen flex items-center justify-center parallax-hero" style={{ backgroundImage: 'url(/images/services-hero.png)' }}>
         <div className="absolute inset-0 bg-forest-900 opacity-60 z-0" />
         <div className="relative z-10 max-w-6xl mx-auto px-6 py-20 text-center text-white">
           <h1 className="text-5xl md:text-5xl lg:text-6xl font-bold leading-tight mb-6">

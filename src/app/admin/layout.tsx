@@ -77,12 +77,12 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       )}
 
       {/* Sidebar */}
-      <aside className={`
-        sticky top-0 left-0 h-screen w-64 bg-forest-900 text-white z-30 flex flex-col
-        transform transition-transform duration-300 ease-in-out
-        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-       md:translate-x-0 md:sticky md:top-0 md:h-screen md:z-auto md:shrink-0
-      `}>
+   <aside className={`
+  fixed top-0 left-0 h-screen w-64 bg-forest-900 text-white z-30 flex flex-col
+  transform transition-transform duration-300 ease-in-out
+  ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+  md:sticky md:translate-x-0 md:top-0 md:h-screen md:z-auto md:shrink-0
+`}>
         {/* Logo */}
         <div className="flex items-center gap-3 px-6 py-5 border-b border-forest-700">
           <Image src="/images/Logo.png" alt="Rasekh" width={36} height={36} className="rounded-lg" />

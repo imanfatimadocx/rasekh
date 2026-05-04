@@ -189,8 +189,8 @@ export default function PortfolioPage() {
   return (
     <>
       {/* Hero */}
-      <section className="section-padding px-6 h-screen md:px-12 bg-forest-900 text-white" style={{ backgroundImage: "url('/images/portfolio-hero.png')" }}>
-        <div className="max-w-4xl mx-auto text-center">
+      <section className="section-padding px-6 h-screen md:px-12 bg-forest-900 text-white" style={{ backgroundImage: "url('/images/portfolio-hero.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
+        <div className="max-w-4xl mx-auto mt-[4%] text-center">
           <span className="inline-block bg-forest-700 text-beige-300 px-4 py-1 rounded-full text-sm font-medium mb-6">Our Legacy</span>
           <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
             Every Student is <span className="text-beige-300">Proof of What&apos;s Possible</span>
