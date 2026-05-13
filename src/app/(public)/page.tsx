@@ -296,7 +296,7 @@ export default function HomePage() {
             Crack the Code <span className="text-beige-300">Break the Bias</span>
           </h1>
           <p className="text-xl md:text-2xl mb-10 max-w-3xl mx-auto leading-relaxed">
-            Rasekh believes in providing knowledge as sure-footed and firm as mountains — &apos;Rasekh-ul-Uloom&apos;, deeply rooted knowledge.
+            Rasekh believes in building muslimahs with knowledge as sure footed as mountains &apos;Rasekhoon-fil-Ilm&apos;, as named in Quran.
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-4">
             <a href="#courses" className="btn-primary inline-block bg-forest-600 hover:bg-forest-700 text-white font-medium px-8 py-4 rounded-xl shadow-lg">Explore Our Courses</a>
@@ -321,7 +321,7 @@ export default function HomePage() {
               <p className="text-lg text-chocolate-700 mb-6 leading-relaxed">Rasekh was founded with one goal in mind: to empower young girls and help them make their mark in the world. We equip you with the skills you need, and you, in return, help make the digital world a better place for women.</p>
               <p className="text-chocolate-700 mb-6 leading-relaxed">It does not matter <strong>how old you are</strong> or what is your <strong>educational background</strong> — all you need is the passion to do something big.</p>
               <div className="bg-forest-100 p-6 rounded-lg border-l-4 border-forest-500 shadow-sm">
-                <p className="text-forest-800 font-medium italic">&ldquo;But those firm in knowledge say, &apos;We believe in it. All [of it] is from our Lord.&apos;&rdquo; — Surah Aal-e-Imran (3:7)</p>
+                <p className="text-forest-800 font-medium italic">&ldquo;But those firm in knowledge say, &apos;We believe in it. All [of it] is from our rabb.&apos;&rdquo; — Surah Aal-e-Imran (3:7)</p>
               </div>
             </div>
           </div>
@@ -341,8 +341,8 @@ export default function HomePage() {
               <Image src="/images/philosophy.jpg" alt="Philosophy of Rasekh" fill className="object-cover transition duration-500 hover:scale-105" />
             </div>
             <div>
-              <p className="text-lg text-chocolate-700 mb-6 leading-relaxed">When applying for my degree in <strong>Cyber Security</strong>, I had one goal — to help the <strong>Ummah</strong> in general and <strong>Muslim women</strong> in specific. To accomplish it, I needed girls with a vision like mine. That gave me the idea: Why not find those girls and teach them?</p>
-              <p className="text-chocolate-700 mb-6 leading-relaxed">My degree also taught me about the bias our community holds for women in tech. Rasekh is the answer for all the girls who ever thought they might not be cut out for it.</p>
+              <p className="text-lg text-chocolate-700 mb-6 leading-relaxed">When applying for my degree in <strong>Cyber Security</strong>, I had one goal, to help the <strong>women</strong> in general and <strong>Muslim women</strong> in specific. To accomplish it, I needed girls with the same vision. That gave me the idea: Why not find those girls and teach them?</p>
+              <p className="text-chocolate-700 mb-6 leading-relaxed">One thing my degree taught me was the bias our community holds for women in tech. Rasekh is the answer for all the girls who ever thought <strong>maybe in an alternate universe</strong>.</p>
               <div className="bg-forest-100 p-6 rounded-lg border-l-4 border-forest-500 shadow-sm">
                 <p className="text-forest-800 font-medium italic">&ldquo;My Lord! Open my heart, and make my task easy for me.&rdquo; (20:25-29)</p>
               </div>
@@ -356,7 +356,7 @@ export default function HomePage() {
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <span className="inline-block bg-forest-100 text-forest-600 px-4 py-1 rounded-full text-sm font-medium mb-4">Learning Paths</span>
-            <h2 className="text-3xl md:text-4xl font-bold mb-4 text-chocolate-700">Our Courses</h2>
+            <h2 className="text-3xl md:text-4xl font-bold mb-4 text-chocolate-700">Our Beginner Courses</h2>
             <p className="text-lg text-chocolate-600 max-w-2xl mx-auto">Comprehensive programs designed to take you from zero to hero.</p>
             <div className="w-24 h-1 bg-forest-500 mx-auto mt-4" />
           </div>
@@ -381,6 +381,103 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Services Overview */}
+<section id="services" className="section-padding px-6 md:px-12 bg-white">
+  <div className="max-w-6xl mx-auto">
+    <div className="text-center mb-16">
+      <span className="inline-block bg-forest-100 text-forest-600 px-4 py-1 rounded-full text-sm font-medium mb-4">What We Offer</span>
+      <h2 className="text-3xl md:text-4xl font-bold mb-4 text-chocolate-700">Our Services</h2>
+      <p className="text-lg text-chocolate-600 max-w-2xl mx-auto">From beginner courses to advanced tracks and web development services — here is everything Rasekh offers.</p>
+      <div className="w-24 h-1 bg-forest-500 mx-auto mt-4" />
+    </div>
+
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+
+      {/* Beginner Courses */}
+      <div className="bg-beige-100 rounded-2xl border border-beige-300 p-8 shadow-sm card-hover flex flex-col">
+        <div className="w-14 h-14 bg-forest-100 rounded-xl flex items-center justify-center mb-5">
+          <svg className="h-7 w-7 text-forest-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+        </div>
+        <span className="inline-block bg-forest-100 text-forest-600 text-xs font-semibold px-3 py-1 rounded-full mb-3 self-start">Beginner</span>
+        <h3 className="text-lg font-bold text-chocolate-700 mb-3">Beginner Courses</h3>
+        <p className="text-sm text-chocolate-600 leading-relaxed mb-4 flex-1">
+          Three beginner tracks — Web Development, Programming & Intro to AI, and Cyber Security. Built from zero for girls with no prior experience. Live classes, recordings, quizzes, and assignments included.
+        </p>
+        <ul className="space-y-1.5 mb-6 text-sm text-chocolate-600">
+          <li className="flex items-center gap-2"><CheckIcon />Web Development</li>
+          <li className="flex items-center gap-2"><CheckIcon />Programming — Intro to AI</li>
+          <li className="flex items-center gap-2"><CheckIcon />Cyber Security</li>
+        </ul>
+        <a href="/services#beginner"
+          className="mt-auto inline-block text-center bg-forest-600 hover:bg-forest-700 text-white font-medium px-6 py-3 rounded-lg transition btn-primary text-sm">
+          View Beginner Courses
+        </a>
+      </div>
+
+      {/* Advanced Courses */}
+      <div className="bg-beige-100 rounded-2xl border border-beige-300 p-8 shadow-sm card-hover flex flex-col">
+        <div className="w-14 h-14 bg-forest-100 rounded-xl flex items-center justify-center mb-5">
+          <svg className="h-7 w-7 text-forest-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+        </div>
+        <span className="inline-block bg-forest-100 text-forest-600 text-xs font-semibold px-3 py-1 rounded-full mb-3 self-start">Advanced</span>
+        <h3 className="text-lg font-bold text-chocolate-700 mb-3">Advanced Courses</h3>
+        <p className="text-sm text-chocolate-600 leading-relaxed mb-4 flex-1">
+          For students who have completed a beginner course and are ready to go deeper. Advanced Web Technologies and Cyber Range take your skills to a professional level with real projects and challenges.
+        </p>
+        <ul className="space-y-1.5 mb-6 text-sm text-chocolate-600">
+          <li className="flex items-center gap-2"><CheckIcon />Advanced Web Technologies</li>
+          <li className="flex items-center gap-2"><CheckIcon />Cyber Range</li>
+          <li className="flex items-center gap-2"><CheckIcon />Prerequisite: any beginner course</li>
+        </ul>
+        <a href="/services#advanced"
+          className="mt-auto inline-block text-center bg-forest-600 hover:bg-forest-800 text-forest-100 font-medium px-6 py-3 rounded-lg transition btn-primary text-sm">
+          View Advanced Courses
+        </a>
+      </div>
+
+      {/* Web Dev Services */}
+      <div className="bg-beige-100 rounded-2xl border border-beige-300 p-8 shadow-sm card-hover flex flex-col">
+        <div className="w-14 h-14 bg-forest-100 rounded-xl flex items-center justify-center mb-5">
+          <svg className="h-7 w-7 text-forest-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <span className="inline-block bg-forest-100 text-forest-600 text-xs font-semibold px-3 py-1 rounded-full mb-3 self-start">For Businesses</span>
+        <h3 className="text-lg font-bold text-chocolate-700 mb-3">Web Development Services</h3>
+        <p className="text-sm text-chocolate-600 leading-relaxed mb-4 flex-1">
+          Need a website or web application built? Our team delivers clean, modern, and performant solutions — from simple business sites to full-stack platforms — tailored to your requirements.
+        </p>
+        <ul className="space-y-1.5 mb-6 text-sm text-chocolate-600">
+          <li className="flex items-center gap-2"><CheckIcon />Business websites</li>
+          <li className="flex items-center gap-2"><CheckIcon />E-commerce stores</li>
+          <li className="flex items-center gap-2"><CheckIcon />Custom web applications</li>
+        </ul>
+        <a href="/services#packages"
+          className="mt-auto inline-block text-center bg-forest-600 hover:bg-forest-800 text-forest-100 font-medium px-6 py-3 rounded-lg transition btn-primary text-sm">
+          View Packages
+        </a>
+      </div>
+
+    </div>
+
+    {/* Bottom CTA strip */}
+    <div className="mt-12 bg-forest-900 rounded-2xl px-8 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-white">
+      <div>
+        <p className="font-bold text-lg">Not sure which is right for you?</p>
+        <p className="text-forest-300 text-sm mt-0.5">Read about each course in detail and find your best fit.</p>
+      </div>
+      <a href="/services"
+        className="btn-primary inline-block bg-forest-500 hover:bg-forest-600 text-white font-medium px-8 py-3 rounded-xl transition shrink-0">
+        Explore All Services →
+      </a>
+    </div>
+  </div>
+</section>
+
       {/* Free Resources */}
       <section className="section-padding px-6 md:px-12 bg-beige-100">
         <div className="max-w-6xl mx-auto">
@@ -392,7 +489,7 @@ export default function HomePage() {
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
             {[
-              { img: '/images/3.jpg', title: 'Free Introductory Workshop', desc: 'Join our monthly free workshop to understand what we do and why we need more girls in tech.', cta: 'Register Now', href: 'https://forms.gle/RQoaaEeZv8t1n1zFA', sub: 'Next session: TBA' },
+              { img: '/images/3.jpg', title: 'Cyber Awareness - Intro to Rasekh Workshop', desc: 'Join our monthly free workshop to understand what we do and why we need more girls in tech.', cta: 'Register Now', href: 'https://forms.gle/RQoaaEeZv8t1n1zFA', sub: 'Next session: May 22, 2026' },
               { img: '/images/4.jpg', title: 'Free Learning Resources', desc: 'Gain limited access to what we are teaching to get an understanding beforehand.', cta: 'Get Access', href: 'https://www.whatsapp.com/channel/0029Vb6atDk4NVidcLVU6M31', sub: 'Join our WhatsApp Channel' },
             ].map(item => (
               <div key={item.title} className="bg-white rounded-2xl overflow-hidden shadow-lg card-hover">

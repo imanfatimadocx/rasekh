@@ -11,9 +11,9 @@ const BEGINNER_COURSES = [
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
       </svg>
     ),
-    whoFor: 'Anyone with zero coding experience — from school students to working professionals — who wants to build websites and web apps.',
+    whoFor: 'For those who look at the web and wonder how it all works, and wish they had a corner of their own on the internet. For those who believe they can build zionist control free platforms',
     howHelps: 'You will go from not knowing what HTML stands for to building fully functional, styled websites. Every concept is taught from scratch with hands-on practice every session.',
-    outcomes: ['Build and deploy your own website', 'Understand how the web works', 'Portfolio-ready projects to show employers', 'Foundation for advanced web technologies'],
+    outcomes: ['Build and deploy your own website', 'Understand how the web works', 'Portfolio-ready projects to show clients', 'Foundation for advanced web technologies'],
     roadmap: [
       { step: '01', title: 'HTML5 Foundations', desc: 'Structure, semantics, forms, and accessibility.' },
       { step: '02', title: 'CSS & Design', desc: 'Styling, Flexbox, Grid, and responsive layouts.' },
@@ -31,7 +31,7 @@ const BEGINNER_COURSES = [
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
       </svg>
     ),
-    whoFor: 'Students, Those who wonder if AI will take over their job, or anyone interested in understanding AI.',
+    whoFor: 'Students, those who wonder if AI will take over their job, who believe they are meant to control and not be controlled.',
     howHelps: 'Introduces you to logical thinking and programming fundamentals through Python and Java. You will learn how to write programs that solve real problems.',
     outcomes: ['Understand core programming concepts', 'Write Python and Java programs', 'Solve problems using data structures', 'Foundation for AI and machine learning'],
     roadmap: [
@@ -51,8 +51,8 @@ const BEGINNER_COURSES = [
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
       </svg>
     ),
-    whoFor: 'Anyone who wants to understand digital safety — from protecting yourself online to beginning a career in cybersecurity.',
-    howHelps: 'Demystifies cybersecurity from the ground up. You will understand how attacks happen and how to defend against them, with practical labs using real tools.',
+    whoFor: 'For anyone who wondered if they were safe, for those who felt helpless when faced with cyber harassment, and for those girls who always wanted to become a hacker.',
+    howHelps: 'Breaks down cybersecurity from scratch. You will understand how attacks happen and how to defend against them, with practical labs using real tools.',
     outcomes: ['Understand how hackers think', 'Use Kali Linux for security tasks', 'Complete beginner-level CTF challenges', 'Career roadmap in cybersecurity'],
     roadmap: [
       { step: '01', title: 'Networking Basics', desc: 'IP, DNS, TCP/IP, and how the internet works.' },
@@ -75,7 +75,7 @@ const ADVANCED_COURSES = [
       </svg>
     ),
     whoFor: 'Students who have completed the beginner Web Development course or already know HTML, CSS, and basic JavaScript.',
-    howHelps: 'Takes you from basic websites to full-stack web applications. You will build real projects with modern frameworks used in the industry.',
+    howHelps: 'Takes you from basic websites to full-stack web applications. You will build real projects which you think are impossible to build.',
     outcomes: ['Build full-stack web applications', 'Work with React and Next.js', 'Connect apps to databases and APIs', 'Deploy production-ready projects'],
     roadmap: [
       { step: '01', title: 'Advanced JavaScript', desc: 'ES6+, async/await, fetch API, and modules.' },
@@ -94,7 +94,7 @@ const ADVANCED_COURSES = [
         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
       </svg>
     ),
-    whoFor: 'Students who have completed the Intro to Cybersecurity course and want to move into professional-level ethical hacking and penetration testing.',
+    whoFor: 'Students who have completed the Cybersecurity course and want to move into professional-level ethical hacking and penetration testing.',
     howHelps: 'Simulates real attack and defence scenarios in a safe environment. You will work on advanced CTF challenges and penetration testing methodologies.',
     outcomes: ['Perform penetration tests', 'Compete in CTF competitions', 'Understand advanced attack vectors', 'Prepare for certifications like eJPT or CEH'],
     roadmap: [
@@ -247,10 +247,10 @@ export default function ServicesPage() {
       What We Offer
     </span>
     <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
-      Building Skills That <p className="text-beige-300">Actually Matter</p>
+      Building Individuals That <p className="text-beige-300">Make a Difference</p>
     </h1>
     <p className="text-lg md:text-xl text-beige-200 leading-relaxed max-w-3xl mx-auto">
-      Every course and service at Rasekh is built around one goal — giving young muslim women the technical skills to become independent, confident, and competitive in the digital world.
+      Every course and service at Rasekh is built around one goal; <i>empower muslims to achieve the goals Allah has assigned us.</i>
     </p>
     <div className="flex flex-col sm:flex-row justify-center gap-4 mt-10">
       <a href="#beginner" className="bg-forest-500 hover:bg-forest-600 px-8 py-4 rounded-xl">

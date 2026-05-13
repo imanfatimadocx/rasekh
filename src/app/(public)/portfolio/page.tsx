@@ -1,4 +1,6 @@
+'use client'
 import { link } from 'fs'
+import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 
@@ -31,19 +33,21 @@ const CLIENT_REVIEWS = [
     company: 'The Pickle Shop',
     text: "I got my website developed by Rasekh and I am 100% satisfied and happy with their services. They developed it perfectly like how it was designed on Figma, which was my main requirement. The communication was on point, I didn't have to explain to them anything more than once, and the delivery was right on time. I would recommend Rasekh to anyone willing to get their website developed. I'm sure their other services would be as good as their website development. 10/10.",
     rating: 5,
-  }
-  // {
-  //   name: 'Ahmed Raza',
-  //   company: 'AR Consulting',
-  //   text: 'Very impressed with the quality of work. They understood our requirements clearly and delivered a site that looks great on both mobile and desktop. Would definitely recommend.',
-  //   rating: 5,
-  // },
-  // {
-  //   name: 'Maryam Tariq',
-  //   company: 'Tariq Academy',
-  //   text: 'We needed a portal for our students and Rasekh delivered exactly what we envisioned. Clean design, fast, and easy for our staff to update. Great experience overall.',
-  //   rating: 5,
-  // },
+  },
+
+  {
+    name: 'Noor Fatima',
+    company: 'Lumos Book Tours',
+    text: "I hired them in first month of launching my business, and i had no clear vision in my head of what i want, i just gave them vague ideas, and content to be added, but the website they developed had me in awe, they did full research in my market and added everything accordingly, honestly I was really impressed and since then, they've been my go to person for anything related to my website, whenever i want any changes, want additions, have new content or new pages added, i just go to them, and they've never disappointed, my life's really been so much easier just because of them, as they're quick to respond, trustworthy, and very talented, their communication is brilliant&excl; 10/10 recommended if you want someone affordable, and reliable to build your website for you!!",
+    rating: 5
+
+  },
+  {
+    name: 'Fatima',
+    company: 'Hunargah',
+    text: 'Design and overall performance achi rhi hai website ki and aap n timely deliver bhi kr dia and jo bhi issues aye mujhay laptop mein run krnay mein even aik month baad bhi mein n jb msg kia aap n wo issue bhi resolve kr dia. Aik mah pehlay jb mein n aapko msg kia tha, tb mein bohat stress mein thi k mujh s project nhi ho rha aur ye k ainda kbhi coding s related Kuch nhi kroon gi, lakin aapkay project delivere krnay k baad, mein n aapki website aur Instagram visit kia aur mujhay pta nhi lakin Sirf aapki posts dekhnay s hi aik umeed mili hai k mein In Sha Allah within 2-3 months Aapka koi course zaroor join kroon gi. May Allah bless you with success and barakah in your life🌸',
+    rating: 5,
+  },
 ]
 
 const PROJECTS = [
@@ -84,7 +88,7 @@ const STATS = [
   { value: '50+', label: 'Students Trained' },
   { value: '5', label: 'Courses Offered' },
   { value: '5+', label: 'Batches Completed' },
-  { value: '3+', label: 'Projects Delivered' },
+  { value: '3+', label: 'Brands Partnered With' },
 ]
 
 // ─── Subcomponents ─────────────────────────────────────────────────────────────
@@ -127,12 +131,21 @@ function StudentReviewCard({ name, course, batch, text }: typeof STUDENT_REVIEWS
 }
 
 function ClientReviewCard({ name, company, text, rating }: typeof CLIENT_REVIEWS[0]) {
+  const [expanded, setExpanded] = useState(false)
   const initials = name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
   return (
-    <div className="bg-white p-8 rounded-2xl shadow-sm border border-beige-300 card-hover flex flex-col h-full">
+    <div className="bg-white p-8 rounded-2xl shadow-sm border border-beige-300 card-hover flex flex-col">
       <StarRating count={rating} />
-      <p className="text-sm text-chocolate-700 leading-relaxed mb-6 flex-1">&ldquo;{text}&rdquo;</p>
-      <div className="flex items-center gap-3 border-t border-beige-300 pt-5">
+      <div className={`text-sm text-chocolate-700 leading-relaxed mb-2 overflow-hidden transition-all duration-300 ${expanded ? '' : 'max-h-24'}`}>
+        &ldquo;{text}&rdquo;
+      </div>
+      <button
+        className="text-forest-600 font-semibold text-sm hover:underline text-left mb-4"
+        onClick={() => setExpanded(!expanded)}
+      >
+        {expanded ? 'See Less' : 'See More'}
+      </button>
+      <div className="flex items-center gap-3 border-t border-beige-300 pt-5 mt-auto">
         <div className="w-10 h-10 bg-forest-600 rounded-full flex items-center justify-center shrink-0">
           <span className="text-white font-bold text-sm">{initials}</span>
         </div>
@@ -196,7 +209,7 @@ export default function PortfolioPage() {
             Every Student is <span className="text-beige-300">Proof of What&apos;s Possible</span>
           </h1>
           <p className="text-lg md:text-xl text-beige-200 leading-relaxed max-w-3xl mx-auto">
-            From girls who had never touched a terminal to building full websites, writing Python scripts, and hunting vulnerabilities — this is what Rasekh has made possible. Here&apos;s the work and the voices behind it.
+            From girls who had said "but  I don't even know what coding actually means" to building full websites, building their own AI bots, and protecting the girls around them from cyber harassment, this is what Rasekh has made possible. And the small businesses that had the vision but not the right path. This is just the beginning.
           </p>
         </div>
 
