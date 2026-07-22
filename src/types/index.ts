@@ -55,6 +55,7 @@ export interface Quiz {
   lecture_id: string
   title: string
   questions: QuizQuestion[]
+  total_marks: number
 }
 
 export interface QuizSubmission {
@@ -72,6 +73,7 @@ export interface Assignment {
   title: string
   instructions?: string
   due_date?: string
+  total_marks: number
 }
 
 export interface AssignmentSubmission {
@@ -79,11 +81,10 @@ export interface AssignmentSubmission {
   assignment_id: string
   student_id: string
   file_url?: string
-  submission_text?: string
+  content?: string
   grade?: number
   feedback?: string
   submitted_at: string
-  content ?: string 
 }
 
 export interface Performance {
