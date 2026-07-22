@@ -9,14 +9,10 @@ import type { Lecture, Quiz, QuizQuestion, Assignment } from '@/types'
 type Tab = 'lecture' | 'quiz' | 'assignment'
 type QuizMode = 'build' | 'preview' | 'results'
 
-// ── helpers ──────────────────────────────────────────────────────────────────
-
 function getDriveEmbedUrl(url: string): string | null {
   if (!url) return null
-  // Google Drive share link: https://drive.google.com/file/d/FILE_ID/view?...
   const driveMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/)
   if (driveMatch) return `https://drive.google.com/file/d/${driveMatch[1]}/preview`
-  // YouTube: https://www.youtube.com/watch?v=ID  or https://youtu.be/ID
   const ytMatch = url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/)
   if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`
   return null
@@ -26,10 +22,8 @@ function getDrivePdfEmbedUrl(url: string): string | null {
   if (!url) return null
   const driveMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/)
   if (driveMatch) return `https://drive.google.com/file/d/${driveMatch[1]}/preview`
-  return url // direct URL fallback
+  return url
 }
-
-// ── Main Component ────────────────────────────────────────────────────────────
 
 export default function LectureManagePage() {
   const { batchId, lectureId } = useParams<{ batchId: string; lectureId: string }>()
@@ -41,7 +35,7 @@ export default function LectureManagePage() {
   const [assignment, setAssignment] = useState<Assignment | null>(null)
   const [loading, setLoading] = useState(true)
 
-  // Lecture edit form
+  // Lecture form
   const [lectureForm, setLectureForm] = useState({ title: '', recording_url: '', pdf_url: '' })
   const [savingLecture, setSavingLecture] = useState(false)
   const [lectureSaved, setLectureSaved] = useState(false)
@@ -53,6 +47,7 @@ export default function LectureManagePage() {
 
   // Quiz form
   const [quizTitle, setQuizTitle] = useState('')
+  const [quizTotalMarks, setQuizTotalMarks] = useState(100)
   const [questions, setQuestions] = useState<QuizQuestion[]>([
     { q: '', options: ['', '', '', ''], answer: 0 }
   ])
@@ -60,15 +55,60 @@ export default function LectureManagePage() {
   const [quizSaved, setQuizSaved] = useState(false)
   const [quizMode, setQuizMode] = useState<QuizMode>('build')
 
-  // Quiz solve state
+  // Quiz preview/solve state
   const [studentAnswers, setStudentAnswers] = useState<(number | null)[]>([])
   const [quizSubmitted, setQuizSubmitted] = useState(false)
   const [quizScore, setQuizScore] = useState(0)
 
   // Assignment form
   const [assignForm, setAssignForm] = useState({ title: '', instructions: '', due_date: '' })
+  const [assignTotalMarks, setAssignTotalMarks] = useState(100)
   const [savingAssign, setSavingAssign] = useState(false)
   const [assignSaved, setAssignSaved] = useState(false)
+
+  const hasFetched = useRef(false)
+
+  useEffect(() => {
+    if (hasFetched.current) return
+    hasFetched.current = true
+
+    const run = async () => {
+      const [lRes, qRes, aRes] = await Promise.all([
+        supabase.from('lectures').select('*').eq('id', lectureId).single(),
+        supabase.from('quizzes').select('*').eq('lecture_id', lectureId).maybeSingle(),
+        supabase.from('assignments').select('*').eq('lecture_id', lectureId).maybeSingle(),
+      ])
+
+      const l = lRes.data
+      setLecture(l)
+      if (l) setLectureForm({ title: l.title, recording_url: l.recording_url ?? '', pdf_url: l.pdf_url ?? '' })
+
+      const q = qRes.data
+      setQuiz(q)
+      if (q) {
+        setQuizTitle(q.title)
+        setQuizTotalMarks(q.total_marks ?? 100)
+        setQuestions(q.questions)
+        setStudentAnswers(new Array(q.questions.length).fill(null))
+      }
+
+      const a = aRes.data
+      setAssignment(a)
+      if (a) {
+        setAssignForm({
+          title: a.title,
+          instructions: a.instructions ?? '',
+          due_date: a.due_date ? a.due_date.split('T')[0] : '',
+        })
+        setAssignTotalMarks(a.total_marks ?? 100)
+      }
+
+      setLoading(false)
+    }
+
+    run()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   async function fetchData() {
     const [lRes, qRes, aRes] = await Promise.all([
@@ -76,6 +116,7 @@ export default function LectureManagePage() {
       supabase.from('quizzes').select('*').eq('lecture_id', lectureId).maybeSingle(),
       supabase.from('assignments').select('*').eq('lecture_id', lectureId).maybeSingle(),
     ])
+
     const l = lRes.data
     setLecture(l)
     if (l) setLectureForm({ title: l.title, recording_url: l.recording_url ?? '', pdf_url: l.pdf_url ?? '' })
@@ -84,41 +125,34 @@ export default function LectureManagePage() {
     setQuiz(q)
     if (q) {
       setQuizTitle(q.title)
+      setQuizTotalMarks(q.total_marks ?? 100)
       setQuestions(q.questions)
       setStudentAnswers(new Array(q.questions.length).fill(null))
     }
 
     const a = aRes.data
     setAssignment(a)
-    if (a) setAssignForm({
-      title: a.title,
-      instructions: a.instructions ?? '',
-      due_date: a.due_date ? a.due_date.split('T')[0] : '',
-    })
+    if (a) {
+      setAssignForm({
+        title: a.title,
+        instructions: a.instructions ?? '',
+        due_date: a.due_date ? a.due_date.split('T')[0] : '',
+      })
+      setAssignTotalMarks(a.total_marks ?? 100)
+    }
 
     setLoading(false)
   }
 
-  useEffect(() => { fetchData() }, [lectureId])
-
   // ── PDF Upload ──
   async function handlePdfUpload(file: File) {
-    if (!file || file.type !== 'application/pdf') {
-      alert('Please select a valid PDF file.')
-      return
-    }
-    if (file.size > 50 * 1024 * 1024) {
-      alert('PDF must be under 50 MB.')
-      return
-    }
+    if (!file || file.type !== 'application/pdf') { alert('Please select a valid PDF file.'); return }
+    if (file.size > 50 * 1024 * 1024) { alert('PDF must be under 50 MB.'); return }
     setUploadingPdf(true)
     setPdfUploadProgress(10)
 
     const fileName = `lectures/${lectureId}/notes-${Date.now()}.pdf`
-    const { data, error } = await supabase.storage
-      .from('lecture-assets')
-      .upload(fileName, file, { upsert: true })
-
+    const { error } = await supabase.storage.from('lecture-assets').upload(fileName, file, { upsert: true })
     setPdfUploadProgress(80)
 
     if (error) {
@@ -128,21 +162,12 @@ export default function LectureManagePage() {
       return
     }
 
-    const { data: urlData } = supabase.storage
-      .from('lecture-assets')
-      .getPublicUrl(fileName)
-
+    const { data: urlData } = supabase.storage.from('lecture-assets').getPublicUrl(fileName)
     const publicUrl = urlData.publicUrl
     setLectureForm(prev => ({ ...prev, pdf_url: publicUrl }))
     setPdfUploadProgress(100)
-
-    // Auto-save PDF URL to DB
     await supabase.from('lectures').update({ pdf_url: publicUrl }).eq('id', lectureId)
-
-    setTimeout(() => {
-      setUploadingPdf(false)
-      setPdfUploadProgress(0)
-    }, 800)
+    setTimeout(() => { setUploadingPdf(false); setPdfUploadProgress(0) }, 800)
   }
 
   // ── Lecture save ──
@@ -162,8 +187,7 @@ export default function LectureManagePage() {
 
   // ── Quiz helpers ──
   function addQuestion() {
-    const newQ = { q: '', options: ['', '', '', ''], answer: 0 }
-    setQuestions(prev => [...prev, newQ])
+    setQuestions(prev => [...prev, { q: '', options: ['', '', '', ''], answer: 0 }])
     setStudentAnswers(prev => [...prev, null])
   }
   function removeQuestion(i: number) {
@@ -190,7 +214,7 @@ export default function LectureManagePage() {
       if (q.options.some(o => !o.trim())) { alert('All options must be filled in'); return }
     }
     setSavingQuiz(true)
-    const payload = { lecture_id: lectureId, title: quizTitle, questions }
+    const payload = { lecture_id: lectureId, title: quizTitle, questions, total_marks: quizTotalMarks }
     if (quiz) {
       await supabase.from('quizzes').update(payload).eq('id', quiz.id)
     } else {
@@ -207,27 +231,26 @@ export default function LectureManagePage() {
     await supabase.from('quizzes').delete().eq('id', quiz.id)
     setQuiz(null)
     setQuizTitle('')
+    setQuizTotalMarks(100)
     setQuestions([{ q: '', options: ['', '', '', ''], answer: 0 }])
     setStudentAnswers([null])
     setQuizMode('build')
   }
 
-  // ── Quiz solve ──
+  // ── Quiz preview/solve ──
   function selectAnswer(qi: number, oi: number) {
     if (quizSubmitted) return
     setStudentAnswers(prev => prev.map((a, idx) => idx === qi ? oi : a))
   }
 
-  function submitQuiz() {
+  function submitQuizPreview() {
     if (studentAnswers.some(a => a === null)) {
       alert('Please answer all questions before submitting.')
       return
     }
     let correct = 0
-    questions.forEach((q, i) => {
-      if (studentAnswers[i] === q.answer) correct++
-    })
-    const score = Math.round((correct / questions.length) * 100)
+    questions.forEach((q, i) => { if (studentAnswers[i] === q.answer) correct++ })
+    const score = Math.round((correct / questions.length) * quizTotalMarks)
     setQuizScore(score)
     setQuizSubmitted(true)
     setQuizMode('results')
@@ -249,6 +272,7 @@ export default function LectureManagePage() {
       title: assignForm.title,
       instructions: assignForm.instructions || null,
       due_date: assignForm.due_date || null,
+      total_marks: assignTotalMarks,
     }
     if (assignment) {
       await supabase.from('assignments').update(payload).eq('id', assignment.id)
@@ -266,6 +290,7 @@ export default function LectureManagePage() {
     await supabase.from('assignments').delete().eq('id', assignment.id)
     setAssignment(null)
     setAssignForm({ title: '', instructions: '', due_date: '' })
+    setAssignTotalMarks(100)
   }
 
   const videoEmbedUrl = getDriveEmbedUrl(lectureForm.recording_url)
@@ -288,8 +313,8 @@ export default function LectureManagePage() {
         {[
           { ok: !!lecture.recording_url, yes: '✓ Recording added', no: '○ No recording' },
           { ok: !!lecture.pdf_url, yes: '✓ PDF/Notes added', no: '○ No PDF/Notes' },
-          { ok: !!quiz, yes: `✓ Quiz: ${quiz?.questions.length} questions`, no: '○ No quiz' },
-          { ok: !!assignment, yes: '✓ Assignment set', no: '○ No assignment' },
+          { ok: !!quiz, yes: `✓ Quiz: ${quiz?.questions.length} questions · ${quiz?.total_marks ?? 100} marks`, no: '○ No quiz' },
+          { ok: !!assignment, yes: `✓ Assignment · ${assignment?.total_marks ?? 100} marks`, no: '○ No assignment' },
         ].map((b, i) => (
           <span key={i} className={`text-xs font-medium px-3 py-1 rounded-full ${b.ok ? 'bg-forest-100 text-forest-700' : 'bg-beige-200 text-chocolate-500'}`}>
             {b.ok ? b.yes : b.no}
@@ -306,9 +331,7 @@ export default function LectureManagePage() {
         ] as { key: Tab; label: string }[]).map(t => (
           <button key={t.key} onClick={() => setTab(t.key)}
             className={`px-6 py-3 text-sm font-medium border-b-2 -mb-px transition ${
-              tab === t.key
-                ? 'border-forest-600 text-forest-700'
-                : 'border-transparent text-chocolate-500 hover:text-chocolate-700'
+              tab === t.key ? 'border-forest-600 text-forest-700' : 'border-transparent text-chocolate-500 hover:text-chocolate-700'
             }`}>
             {t.label}
           </button>
@@ -329,7 +352,7 @@ export default function LectureManagePage() {
                 placeholder="e.g. Lecture 3: CSS Flexbox" />
             </div>
 
-            {/* ── Video Recording ── */}
+            {/* Recording URL */}
             <div className="space-y-3">
               <div>
                 <label className="block text-sm font-medium text-chocolate-700 mb-1">Recording URL</label>
@@ -342,25 +365,18 @@ export default function LectureManagePage() {
 
               {lectureForm.recording_url && videoEmbedUrl && (
                 <div className="space-y-2">
-                  <button type="button"
-                    onClick={() => setShowVideoPreview(v => !v)}
+                  <button type="button" onClick={() => setShowVideoPreview(v => !v)}
                     className="flex items-center gap-2 text-forest-600 hover:text-forest-700 text-sm font-medium">
                     <svg className={`h-4 w-4 transition-transform ${showVideoPreview ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
                     {showVideoPreview ? 'Hide video player' : 'Preview video'}
                   </button>
-
                   {showVideoPreview && (
                     <div className="rounded-xl overflow-hidden border border-beige-300 bg-black">
                       <div className="relative w-full" style={{ paddingBottom: '56.25%' }}>
-                        <iframe
-                          src={videoEmbedUrl}
-                          className="absolute inset-0 w-full h-full"
-                          allow="autoplay; fullscreen; picture-in-picture"
-                          allowFullScreen
-                          title="Lecture recording"
-                        />
+                        <iframe src={videoEmbedUrl} className="absolute inset-0 w-full h-full"
+                          allow="autoplay; fullscreen; picture-in-picture" allowFullScreen title="Lecture recording" />
                       </div>
                     </div>
                   )}
@@ -380,30 +396,20 @@ export default function LectureManagePage() {
               </div>
             </div>
 
-            {/* ── PDF Upload / Link ── */}
+            {/* PDF Upload */}
             <div className="space-y-3">
               <div>
                 <label className="block text-sm font-medium text-chocolate-700 mb-1">PDF / Notes</label>
                 <p className="text-xs text-chocolate-400 mb-2">Upload a PDF directly or paste a Google Drive link.</p>
               </div>
 
-              {/* Upload area */}
               <div
                 className="border-2 border-dashed border-beige-400 rounded-xl p-6 text-center cursor-pointer hover:border-forest-400 hover:bg-forest-50 transition group"
                 onClick={() => pdfInputRef.current?.click()}
                 onDragOver={e => e.preventDefault()}
-                onDrop={e => {
-                  e.preventDefault()
-                  const file = e.dataTransfer.files[0]
-                  if (file) handlePdfUpload(file)
-                }}>
-                <input
-                  ref={pdfInputRef}
-                  type="file"
-                  accept="application/pdf"
-                  className="hidden"
-                  onChange={e => { const f = e.target.files?.[0]; if (f) handlePdfUpload(f) }}
-                />
+                onDrop={e => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file) handlePdfUpload(file) }}>
+                <input ref={pdfInputRef} type="file" accept="application/pdf" className="hidden"
+                  onChange={e => { const f = e.target.files?.[0]; if (f) handlePdfUpload(f) }} />
                 {uploadingPdf ? (
                   <div className="space-y-2">
                     <div className="w-full bg-beige-200 rounded-full h-2">
@@ -435,23 +441,16 @@ export default function LectureManagePage() {
 
               {lectureForm.pdf_url && (
                 <div className="space-y-2">
-                  <button type="button"
-                    onClick={() => setShowPdfPreview(v => !v)}
+                  <button type="button" onClick={() => setShowPdfPreview(v => !v)}
                     className="flex items-center gap-2 text-forest-600 hover:text-forest-700 text-sm font-medium">
                     <svg className={`h-4 w-4 transition-transform ${showPdfPreview ? 'rotate-90' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
                     {showPdfPreview ? 'Hide PDF viewer' : 'Preview PDF'}
                   </button>
-
                   {showPdfPreview && pdfEmbedUrl && (
                     <div className="rounded-xl overflow-hidden border border-beige-300">
-                      <iframe
-                        src={pdfEmbedUrl}
-                        className="w-full"
-                        style={{ height: '520px' }}
-                        title="Lecture PDF"
-                      />
+                      <iframe src={pdfEmbedUrl} className="w-full" style={{ height: '520px' }} title="Lecture PDF" />
                     </div>
                   )}
                 </div>
@@ -472,16 +471,13 @@ export default function LectureManagePage() {
       {/* ── QUIZ TAB ── */}
       {tab === 'quiz' && (
         <div className="space-y-4">
-          {/* Quiz mode switcher — only shown when quiz exists */}
           {quiz && (
             <div className="flex gap-1 bg-beige-100 rounded-xl p-1 w-fit">
               {(['build', 'preview', 'results'] as QuizMode[]).map(m => (
                 <button key={m} type="button"
                   onClick={() => { setQuizMode(m); if (m !== 'results') { setQuizSubmitted(false); setStudentAnswers(new Array(questions.length).fill(null)) } }}
                   className={`px-4 py-1.5 rounded-lg text-sm font-medium capitalize transition ${
-                    quizMode === m
-                      ? 'bg-white text-forest-700 shadow-sm'
-                      : 'text-chocolate-500 hover:text-chocolate-700'
+                    quizMode === m ? 'bg-white text-forest-700 shadow-sm' : 'text-chocolate-500 hover:text-chocolate-700'
                   }`}>
                   {m === 'build' ? '⚙ Build' : m === 'preview' ? '▶ Take Quiz' : '📊 Results'}
                 </button>
@@ -489,19 +485,26 @@ export default function LectureManagePage() {
             </div>
           )}
 
-          {/* ── BUILD MODE ── */}
+          {/* BUILD MODE */}
           {(!quiz || quizMode === 'build') && (
             <form onSubmit={saveQuiz} className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm space-y-6">
               <div className="flex items-center justify-between">
                 <h3 className="font-semibold text-chocolate-700">{quiz ? 'Edit Quiz' : 'Create Quiz'}</h3>
                 {quiz && (
-                  <button type="button" onClick={deleteQuiz}
-                    className="text-red-500 hover:text-red-700 text-xs font-medium border border-red-200 px-3 py-1.5 rounded-lg transition">
-                    Delete Quiz
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <Link href={`/admin/quizzes/${quiz.id}`}
+                      className="text-forest-600 hover:underline text-xs font-medium border border-forest-300 px-3 py-1.5 rounded-lg transition">
+                      View Submissions
+                    </Link>
+                    <button type="button" onClick={deleteQuiz}
+                      className="text-red-500 hover:text-red-700 text-xs font-medium border border-red-200 px-3 py-1.5 rounded-lg transition">
+                      Delete Quiz
+                    </button>
+                  </div>
                 )}
               </div>
 
+              {/* Quiz Title */}
               <div>
                 <label className="block text-sm font-medium text-chocolate-700 mb-1">Quiz Title <span className="text-red-500">*</span></label>
                 <input type="text" value={quizTitle} onChange={e => setQuizTitle(e.target.value)}
@@ -509,14 +512,21 @@ export default function LectureManagePage() {
                   placeholder="e.g. Quiz 3: CSS Flexbox Basics" />
               </div>
 
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-semibold text-chocolate-700">Questions ({questions.length})</p>
-                  <p className="text-xs text-chocolate-400">
-                    Each correct answer = {questions.length > 0 ? Math.round(100 / questions.length) : 0} pts
-                  </p>
-                </div>
+              {/* Total Marks */}
+              <div>
+                <label className="block text-sm font-medium text-chocolate-700 mb-1">Total Marks</label>
+                <input type="number" min={1} value={quizTotalMarks}
+                  onChange={e => setQuizTotalMarks(Number(e.target.value))}
+                  className="w-32 px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
+                  placeholder="100" />
+                <p className="text-xs text-chocolate-400 mt-1">
+                  Each correct answer = {questions.length > 0 ? Math.round(quizTotalMarks / questions.length) : 0} marks
+                </p>
+              </div>
 
+              {/* Questions */}
+              <div className="space-y-4">
+                <p className="text-sm font-semibold text-chocolate-700">Questions ({questions.length})</p>
                 {questions.map((q, qi) => (
                   <div key={qi} className="bg-beige-100 rounded-xl p-5 space-y-4 border border-beige-300">
                     <div className="flex items-center justify-between">
@@ -542,9 +552,7 @@ export default function LectureManagePage() {
                         {q.options.map((opt, oi) => (
                           <div key={oi}
                             className={`flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer transition ${
-                              q.answer === oi
-                                ? 'border-forest-500 bg-forest-50'
-                                : 'border-beige-300 bg-white hover:border-forest-300'
+                              q.answer === oi ? 'border-forest-500 bg-forest-50' : 'border-beige-300 bg-white hover:border-forest-300'
                             }`}
                             onClick={() => setAnswer(qi, oi)}>
                             <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
@@ -560,8 +568,7 @@ export default function LectureManagePage() {
                               onChange={e => { e.stopPropagation(); updateOption(qi, oi, e.target.value) }}
                               onClick={e => e.stopPropagation()}
                               className="flex-1 bg-transparent outline-none text-sm text-chocolate-700 placeholder:text-chocolate-400"
-                              placeholder={`Option ${String.fromCharCode(65 + oi)}`}
-                            />
+                              placeholder={`Option ${String.fromCharCode(65 + oi)}`} />
                           </div>
                         ))}
                       </div>
@@ -593,33 +600,30 @@ export default function LectureManagePage() {
             </form>
           )}
 
-          {/* ── TAKE QUIZ MODE ── */}
+          {/* TAKE QUIZ MODE */}
           {quiz && quizMode === 'preview' && (
             <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm space-y-6">
               <div>
                 <h3 className="font-semibold text-chocolate-700 text-lg">{quizTitle}</h3>
-                <p className="text-sm text-chocolate-400 mt-1">{questions.length} questions · {questions.length > 0 ? Math.round(100 / questions.length) : 0} points each</p>
+                <p className="text-sm text-chocolate-400 mt-1">
+                  {questions.length} questions · {Math.round(quizTotalMarks / questions.length)} marks each · {quizTotalMarks} total
+                </p>
               </div>
 
               <div className="space-y-5">
                 {questions.map((q, qi) => (
                   <div key={qi} className="space-y-3">
-                    <p className="text-sm font-semibold text-chocolate-700">
-                      {qi + 1}. {q.q}
-                    </p>
+                    <p className="text-sm font-semibold text-chocolate-700">{qi + 1}. {q.q}</p>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       {q.options.map((opt, oi) => (
-                        <button key={oi} type="button"
-                          onClick={() => selectAnswer(qi, oi)}
+                        <button key={oi} type="button" onClick={() => selectAnswer(qi, oi)}
                           className={`flex items-center gap-3 p-3 rounded-lg border text-left text-sm transition ${
                             studentAnswers[qi] === oi
                               ? 'border-forest-500 bg-forest-50 text-forest-700'
                               : 'border-beige-300 hover:border-forest-300 text-chocolate-600'
                           }`}>
                           <span className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 text-xs font-bold transition ${
-                            studentAnswers[qi] === oi
-                              ? 'border-forest-600 bg-forest-600 text-white'
-                              : 'border-beige-400 text-chocolate-400'
+                            studentAnswers[qi] === oi ? 'border-forest-600 bg-forest-600 text-white' : 'border-beige-400 text-chocolate-400'
                           }`}>
                             {String.fromCharCode(65 + oi)}
                           </span>
@@ -635,7 +639,7 @@ export default function LectureManagePage() {
                 <p className="text-xs text-chocolate-400">
                   {studentAnswers.filter(a => a !== null).length} / {questions.length} answered
                 </p>
-                <button type="button" onClick={submitQuiz}
+                <button type="button" onClick={submitQuizPreview}
                   className="bg-forest-600 hover:bg-forest-700 text-white font-medium px-8 py-2.5 rounded-lg text-sm transition">
                   Submit Quiz
                 </button>
@@ -643,31 +647,31 @@ export default function LectureManagePage() {
             </div>
           )}
 
-          {/* ── RESULTS MODE ── */}
+          {/* RESULTS MODE */}
           {quiz && quizMode === 'results' && quizSubmitted && (
             <div className="space-y-4">
-              {/* Score card */}
               <div className={`rounded-2xl border p-6 text-center ${
-                quizScore >= 80
-                  ? 'bg-forest-50 border-forest-200'
-                  : quizScore >= 50
-                    ? 'bg-amber-50 border-amber-200'
-                    : 'bg-red-50 border-red-200'
+                quizScore >= quizTotalMarks * 0.8 ? 'bg-forest-50 border-forest-200'
+                : quizScore >= quizTotalMarks * 0.5 ? 'bg-amber-50 border-amber-200'
+                : 'bg-red-50 border-red-200'
               }`}>
                 <div className={`text-5xl font-bold mb-1 ${
-                  quizScore >= 80 ? 'text-forest-600' : quizScore >= 50 ? 'text-amber-600' : 'text-red-500'
-                }`}>{quizScore}%</div>
+                  quizScore >= quizTotalMarks * 0.8 ? 'text-forest-600'
+                  : quizScore >= quizTotalMarks * 0.5 ? 'text-amber-600' : 'text-red-500'
+                }`}>{quizScore}/{quizTotalMarks}</div>
                 <p className="text-sm font-medium text-chocolate-600">
                   {studentAnswers.filter((a, i) => a === questions[i].answer).length} out of {questions.length} correct
                 </p>
                 <p className={`text-xs mt-1 ${
-                  quizScore >= 80 ? 'text-forest-600' : quizScore >= 50 ? 'text-amber-600' : 'text-red-500'
+                  quizScore >= quizTotalMarks * 0.8 ? 'text-forest-600'
+                  : quizScore >= quizTotalMarks * 0.5 ? 'text-amber-600' : 'text-red-500'
                 }`}>
-                  {quizScore >= 80 ? '🎉 Excellent work!' : quizScore >= 50 ? '📚 Good effort — review the mistakes below.' : '❌ Keep studying and try again.'}
+                  {quizScore >= quizTotalMarks * 0.8 ? '🎉 Excellent work!'
+                  : quizScore >= quizTotalMarks * 0.5 ? '📚 Good effort — review the mistakes below.'
+                  : '❌ Keep studying and try again.'}
                 </p>
               </div>
 
-              {/* Per-question breakdown */}
               <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm space-y-5">
                 <h3 className="font-semibold text-chocolate-700">Question Breakdown</h3>
                 {questions.map((q, qi) => {
@@ -680,19 +684,15 @@ export default function LectureManagePage() {
                       <div className="flex items-start gap-2">
                         <span className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold mt-0.5 ${
                           isCorrect ? 'bg-forest-500 text-white' : 'bg-red-400 text-white'
-                        }`}>
-                          {isCorrect ? '✓' : '✕'}
-                        </span>
+                        }`}>{isCorrect ? '✓' : '✕'}</span>
                         <p className="text-sm font-medium text-chocolate-700">{qi + 1}. {q.q}</p>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2">
                         {q.options.map((opt, oi) => (
                           <div key={oi} className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs ${
-                            oi === q.answer
-                              ? 'bg-forest-100 text-forest-700 font-semibold'
-                              : oi === studentAns && !isCorrect
-                                ? 'bg-red-100 text-red-700'
-                                : 'text-chocolate-500'
+                            oi === q.answer ? 'bg-forest-100 text-forest-700 font-semibold'
+                            : oi === studentAns && !isCorrect ? 'bg-red-100 text-red-700'
+                            : 'text-chocolate-500'
                           }`}>
                             <span className="font-bold">{String.fromCharCode(65 + oi)}.</span>
                             {opt}
@@ -743,6 +743,14 @@ export default function LectureManagePage() {
           </div>
 
           <div>
+            <label className="block text-sm font-medium text-chocolate-700 mb-1">Total Marks</label>
+            <input type="number" min={1} value={assignTotalMarks}
+              onChange={e => setAssignTotalMarks(Number(e.target.value))}
+              className="w-32 px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
+              placeholder="100" />
+          </div>
+
+          <div>
             <label className="block text-sm font-medium text-chocolate-700 mb-1">Instructions</label>
             <p className="text-xs text-chocolate-400 mb-2">Be specific about what the student needs to submit.</p>
             <textarea rows={5} value={assignForm.instructions}
@@ -760,7 +768,7 @@ export default function LectureManagePage() {
 
           <div className="bg-beige-100 rounded-lg p-3 text-xs text-chocolate-500">
             <p className="font-semibold text-chocolate-600 mb-1">How student submissions work:</p>
-            <p>Students write their answer or paste a link in the student portal. You then grade each submission (0–100) and optionally leave feedback.</p>
+            <p>Students write their answer or paste a link in the student portal. You then grade each submission out of {assignTotalMarks} marks and optionally leave feedback.</p>
           </div>
 
           <div className="flex items-center gap-3">
