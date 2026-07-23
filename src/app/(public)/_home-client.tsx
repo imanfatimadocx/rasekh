@@ -480,7 +480,7 @@ export default function HomePageClient() {
 
                     {course.batchStart && course.batchStart !== 'TBA' && (
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-chocolate-500">🗓 Starts {course.batchStart}</span>
+                        <span className="text-xs text-chocolate-500">Starts {course.batchStart}</span>
                         <SeatsBadge seats={course.seats} />
                       </div>
                     )}
@@ -541,15 +541,15 @@ export default function HomePageClient() {
                   {settings ? (
                     <div className="bg-beige-50 border border-beige-200 rounded-xl px-4 py-3 mb-5 space-y-1.5">
                       <div className="flex items-center gap-2 text-sm text-chocolate-700">
-                        <span aria-hidden="true">🗓</span>
+                        <span aria-hidden="true"></span>
                         <strong>{settings.workshop_date}</strong>
                       </div>
                       <div className="flex items-center gap-2 text-sm text-chocolate-600">
-                        <span aria-hidden="true">⏱</span> {settings.workshop_time} · Google Meet
+                        <span aria-hidden="true"></span> {settings.workshop_time} · Google Meet
                       </div>
                       {settings.workshop_slots_visible && (
                         <div className="flex items-center gap-2 text-sm">
-                          <span aria-hidden="true">🎟</span>
+                          <span aria-hidden="true"></span>
                           <span className={settings.workshop_free_slots <= 3 ? 'text-red-600 font-semibold' : 'text-forest-700 font-medium'}>
                             {settings.workshop_free_slots} free slot{settings.workshop_free_slots !== 1 ? 's' : ''} remaining
                           </span>

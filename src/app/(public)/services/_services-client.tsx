@@ -192,11 +192,11 @@ function BeginnerCard({ course, onRegister }: { course: BeginnerData; onRegister
           <div className="bg-forest-50 border border-forest-100 rounded-xl px-4 py-3">
             <p className="text-xs font-semibold text-forest-700 mb-2">Course fee</p>
             <div className="space-y-1">
-              <div className="flex justify-between text-sm">
+              <div className="flex flex-col justify-between text-sm sm:flex-row">
                 <span className="text-forest-600">Above 16</span>
-                <strong className="text-forest-800">₨{course.feeAbove.toLocaleString()}</strong>
+                <strong className="text-forest-800 text">₨{course.feeAbove.toLocaleString()}</strong>
               </div>
-              <div className="flex justify-between text-sm">
+              <div className="flex flex-col justify-between text-sm sm:flex-row">
                 <span className="text-forest-600">16 &amp; under</span>
                 <strong className="text-forest-800">₨{course.feeUnder.toLocaleString()}</strong>
               </div>
@@ -212,7 +212,7 @@ function BeginnerCard({ course, onRegister }: { course: BeginnerData; onRegister
         {/* Batch + seats */}
         <div className="flex items-center justify-between mt-3">
           <p className="text-sm text-chocolate-500">
-            {course.batchStart !== 'TBA' ? `🗓 Batch starts ${course.batchStart}` : 'Next batch date TBA'}
+            {course.batchStart !== 'TBA' ? `Batch starts ${course.batchStart}` : 'Next batch date TBA'}
           </p>
           {course.batchStart !== 'TBA' && <SeatsBadge seats={course.seats} />}
         </div>
@@ -305,7 +305,7 @@ function AdvancedCard({ course, onRegister }: { course: AdvancedData; onRegister
 
         <div className="flex items-center justify-between mt-3">
           <p className="text-sm text-chocolate-500">
-            {course.batchStart !== 'TBA' ? `🗓 Starts ${course.batchStart}` : 'Batch date TBA'}
+            {course.batchStart !== 'TBA' ? `Starts ${course.batchStart}` : 'Batch date TBA'}
           </p>
           {course.batchStart !== 'TBA' && <SeatsBadge seats={course.seats} />}
         </div>
@@ -380,17 +380,26 @@ export default function ServicesClient() {
   }
 
   // Merge static + live data
-  const beginnerCourses: BeginnerData[] = settings ? BEGINNER_STATIC.map(c => ({
+  const DB_KEY: Record<string, string> = {
+  web_dev: 'wd',
+  programming: 'prog',
+  cyber: 'cyber',
+}
+
+const beginnerCourses: BeginnerData[] = settings ? BEGINNER_STATIC.map(c => {
+  const k = DB_KEY[c.key]
+  return {
     ...c,
-    isOpen: settings[`${c.key.replace('web_dev','wd')}_registration_open` as keyof Settings] as boolean ?? false,
-    feeAbove: settings[`${c.key.replace('web_dev','wd')}_fee_above_16` as keyof Settings] as number ?? 0,
-    feeUnder: settings[`${c.key.replace('web_dev','wd')}_fee_under_16` as keyof Settings] as number ?? 0,
-    batchStart: settings[`${c.key.replace('web_dev','wd')}_batch_start` as keyof Settings] as string ?? 'TBA',
-    classDays: settings[`${c.key.replace('web_dev','wd')}_class_days` as keyof Settings] as string ?? 'TBA',
-    classTime: settings[`${c.key.replace('web_dev','wd')}_class_time` as keyof Settings] as string ?? 'TBA',
-    seats: settings[`${c.key.replace('web_dev','wd')}_seats_left` as keyof Settings] as number ?? 5,
-    freeSlots: settings[`${c.key.replace('web_dev','wd')}_free_slots_available` as keyof Settings] as boolean ?? false,
-  })) : []
+    isOpen: settings[`${k}_registration_open` as keyof Settings] as boolean ?? false,
+    feeAbove: settings[`${k}_fee_above_16` as keyof Settings] as number ?? 0,
+    feeUnder: settings[`${k}_fee_under_16` as keyof Settings] as number ?? 0,
+    batchStart: settings[`${k}_batch_start` as keyof Settings] as string ?? 'TBA',
+    classDays: settings[`${k}_class_days` as keyof Settings] as string ?? 'TBA',
+    classTime: settings[`${k}_class_time` as keyof Settings] as string ?? 'TBA',
+    seats: settings[`${k}_seats_left` as keyof Settings] as number ?? 5,
+    freeSlots: settings[`${k}_free_slots_available` as keyof Settings] as boolean ?? false,
+  }
+}) : []
 
   const advancedCourses: AdvancedData[] = settings ? ADVANCED_STATIC.map(c => ({
     ...c,
