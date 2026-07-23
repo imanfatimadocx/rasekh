@@ -1,31 +1,9 @@
 'use client'
-import { link } from 'fs'
 import { useState } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
-
-const STUDENT_REVIEWS = [
-  {
-    name: 'Fatima Ubaid ur Rehman',
-    course: 'Cyber Security',
-    batch: 'Batch 1',
-    text: "Honestly, the Rasekh course turned out to be such a game-changer for me! I didn't just study stuff — I actually learned to analyze and do things practically. She literally starts from zero and explains everything so clearly that you'll actually enjoy learning. Trust me, she'll open up a totally new path for you — both knowledge-wise and financially.",
-  },
-  {
-    name: 'Laraib Khushnood',
-    course: 'Web Development',
-    batch: 'Batch 2',
-    text: "This course is a great starting point for anyone interested in web development. It covers all the basics you need before starting to build your own projects. Once you learn the fundamentals, it's up to your effort to explore advanced topics. I would definitely recommend it to anyone starting out.",
-  },
-  {
-    name: 'Khansa Khan',
-    course: 'Programming',
-    batch: 'Batch 1',
-    text: 'Being a bio student, I always found computer-related stuff a bit of a mystery. This course changed that for me. In just 8 classes, I got a proper understanding of what programming is. I truly appreciate how the sessions were started with a Hadith or Quranic verse, which set a motivating and meaningful tone.',
-  },
-]
 
 const CLIENT_REVIEWS = [
   {
@@ -45,7 +23,7 @@ const CLIENT_REVIEWS = [
   {
     name: 'Fatima',
     company: 'Hunargah',
-    text: 'Design and overall performance achi rhi hai website ki and aap n timely deliver bhi kr dia and jo bhi issues aye mujhay laptop mein run krnay mein even aik month baad bhi mein n jb msg kia aap n wo issue bhi resolve kr dia. Aik mah pehlay jb mein n aapko msg kia tha, tb mein bohat stress mein thi k mujh s project nhi ho rha aur ye k ainda kbhi coding s related Kuch nhi kroon gi, lakin aapkay project delivere krnay k baad, mein n aapki website aur Instagram visit kia aur mujhay pta nhi lakin Sirf aapki posts dekhnay s hi aik umeed mili hai k mein In Sha Allah within 2-3 months Aapka koi course zaroor join kroon gi. May Allah bless you with success and barakah in your life🌸',
+    text: "The design and overall performance of the website has been good, and you delivered it on time. Even a month later when I messaged you about an issue I was having running it on my laptop, you resolved that too. A month ago when I first messaged you, I was very stressed. I felt like I couldn't complete the project and that I would never do anything coding-related again. But after you delivered the project, I visited your website and Instagram, and I don't know why, but just seeing your posts gave me hope that In Sha Allah within 2-3 months I will definitely join one of your courses. May Allah bless you with success and barakah in your life 🌸",
     rating: 5,
   },
 ]
@@ -86,9 +64,9 @@ const BRANDS = [
 
 const STATS = [
   { value: '50+', label: 'Students Trained' },
-  { value: '5', label: 'Courses Offered' },
+  { value: '6', label: 'Courses Offered' },
   { value: '5+', label: 'Batches Completed' },
-  { value: '3+', label: 'Brands Partnered With' },
+  { value: '5+', label: 'Brands Partnered With' },
 ]
 
 // ─── Subcomponents ─────────────────────────────────────────────────────────────
@@ -101,31 +79,6 @@ function StarRating({ count }: { count: number }) {
           <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
         </svg>
       ))}
-    </div>
-  )
-}
-
-function StudentReviewCard({ name, course, batch, text }: typeof STUDENT_REVIEWS[0]) {
-  const initials = name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
-  return (
-    <div className="bg-beige-100 p-8 rounded-2xl shadow-sm border border-beige-300 card-hover flex flex-col h-full">
-      <div className="flex items-center mb-6">
-        <div className="w-12 h-12 bg-forest-100 rounded-full flex items-center justify-center mr-4 shrink-0">
-          <span className="text-forest-600 font-bold">{initials}</span>
-        </div>
-        <div>
-          <h4 className="font-semibold text-chocolate-700">{name}</h4>
-          <p className="text-xs text-chocolate-500">{course} · {batch}</p>
-        </div>
-      </div>
-      <div className="flex mb-4">
-        {Array.from({ length: 5 }).map((_, i) => (
-          <svg key={i} className="h-4 w-4 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-            <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-          </svg>
-        ))}
-      </div>
-      <p className="text-sm text-chocolate-700 leading-relaxed flex-1">&ldquo;{text}&rdquo;</p>
     </div>
   )
 }
@@ -204,12 +157,12 @@ export default function PortfolioPage() {
       {/* Hero */}
       <section className="section-padding px-6 h-screen md:px-12 bg-forest-900 text-white" style={{ backgroundImage: "url('/images/portfolio-hero.png')", backgroundSize: 'cover', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }}>
         <div className="max-w-4xl mx-auto mt-[4%] text-center">
-          <span className="inline-block bg-forest-700 text-beige-300 px-4 py-1 rounded-full text-sm font-medium mb-6">Our Legacy</span>
+         
           <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
             Every Student is <span className="text-beige-300">Proof of What&apos;s Possible</span>
           </h1>
           <p className="text-lg md:text-xl text-beige-200 leading-relaxed max-w-3xl mx-auto">
-            From girls who had said "but  I don't even know what coding actually means" to building full websites, building their own AI bots, and protecting the girls around them from cyber harassment, this is what Rasekh has made possible. And the small businesses that had the vision but not the right path. This is just the beginning.
+            From girls who had said &quot;but  I don&apos;t even know what coding actually means&quot; to building full websites, building their own AI bots, and protecting the girls around them from cyber harassment, this is what Rasekh has made possible. And the small businesses that had the vision but not the right path. This is just the beginning.
           </p>
         </div>
 
@@ -225,7 +178,7 @@ export default function PortfolioPage() {
       </section>
 
       {/* Student Reviews */}
-      <section className="section-padding px-6 md:px-12 bg-beige-200">
+      {/* <section className="section-padding px-6 md:px-12 bg-beige-200">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
             <span className="inline-block bg-forest-100 text-forest-600 px-4 py-1 rounded-full text-sm font-medium mb-4">From Our Students</span>
@@ -239,13 +192,13 @@ export default function PortfolioPage() {
             ))}
           </div>
         </div>
-      </section>
+      </section> */}
 
       {/* Client Reviews */}
       <section className="section-padding px-6 md:px-12 bg-white">
         <div className="max-w-6xl mx-auto">
           <div className="text-center mb-16">
-            <span className="inline-block bg-forest-100 text-forest-600 px-4 py-1 rounded-full text-sm font-medium mb-4">From Our Clients</span>
+            
             <h2 className="text-3xl md:text-4xl font-bold mb-4 text-chocolate-700">Client Reviews</h2>
             <p className="text-lg text-chocolate-600 max-w-2xl mx-auto">What businesses say about working with us on their web development projects.</p>
             <div className="w-24 h-1 bg-forest-500 mx-auto mt-4" />
