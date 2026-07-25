@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: 'Courses & Services',
   description: 'Browse all Rasekh courses: Web Development, Cybersecurity, Programming & AI for beginners, plus Advanced Web Technologies and Cyber Range. Web dev services for businesses.',
   openGraph: {
-    title: 'Courses & Services — Rasekh',
+    title: 'Courses & Services - Rasekh',
     description: 'Beginner and advanced tech courses for Pakistani women. No experience required. Web Dev, Cyber Security, Programming & AI.',
     url: 'https://rasekh.pk/services',
     siteName: 'Rasekh',

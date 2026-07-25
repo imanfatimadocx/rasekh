@@ -7,6 +7,7 @@ type Settings = {
   id: string
   workshop_date: string; workshop_time: string
   workshop_registration_open: boolean; workshop_free_slots: number; workshop_slots_visible: boolean
+  workshop_whatsapp_link: string
   stat_students: number; stat_batches: number; stat_websites: number
   wd_registration_open: boolean; wd_fee_above_16: number; wd_fee_under_16: number
   wd_batch_start: string; wd_class_days: string; wd_class_time: string; wd_seats_left: number
@@ -252,6 +253,13 @@ export default function SiteSettingsPage() {
         </div>
         <Field label="Free Slots Available" type="number" value={settings.workshop_free_slots}
           onChange={v => update('workshop_free_slots', Number(v))} />
+        <div>
+          <label className="block text-xs font-medium text-chocolate-600 mb-1">WhatsApp Group Link</label>
+          <input type="url" value={settings.workshop_whatsapp_link ?? ''} onChange={e => update('workshop_whatsapp_link', e.target.value)}
+            className="w-full px-3 py-2 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
+            placeholder="https://chat.whatsapp.com/..." />
+          <p className="text-xs text-chocolate-400 mt-1">This link is shown to students after they register for the workshop.</p>
+        </div>
       </div>
 
       {/* Beginner courses */}

@@ -569,7 +569,7 @@ export default function HomePageClient() {
                         className={`w-full font-semibold py-3 rounded-xl transition text-sm text-white ${
                           settings.workshop_registration_open ? 'bg-forest-600 hover:bg-forest-700' : 'bg-chocolate-600 hover:bg-chocolate-700'
                         }`}>
-                        {settings.workshop_registration_open ? 'Reserve My Spot, Free' : 'Join Waitlist'}
+                        {settings.workshop_registration_open ? 'Reserve My Spot - for Free' : 'Join Waitlist'}
                       </button>
                     ) : (
                       <div className="h-11 bg-beige-100 rounded-xl animate-pulse" />
