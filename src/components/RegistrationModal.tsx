@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
 export type ModalCourseKey =
-  | 'workshop' | 'web_dev' | 'programming' | 'cyber' | 'adv_web' | 'cyber_range'
+  | 'workshop' | 'web_dev' | 'programming' | 'cyber' | 'adv_web' | 'cyber_range' | 'ml'
 
 type Props = {
   courseKey: ModalCourseKey

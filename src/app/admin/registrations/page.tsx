@@ -29,6 +29,7 @@ const TABS = [
   { key: 'cyber', label: 'Cyber Security' },
   { key: 'adv_web', label: 'Adv. Web Tech' },
   { key: 'cyber_range', label: 'Cyber Range' },
+  { key: 'ml', label: 'ML' },
   { key: 'waitlist', label: 'Waitlist' },
   { key: 'free_slot', label: 'Free Slot Apps' },
 ]

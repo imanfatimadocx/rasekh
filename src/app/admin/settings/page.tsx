@@ -24,6 +24,9 @@ type Settings = {
   cyber_range_registration_open: boolean; cyber_range_fee: number
   cyber_range_batch_start: string; cyber_range_class_days: string; cyber_range_class_time: string; cyber_range_seats_left: number
   cyber_range_free_slots_available: boolean
+  ml_registration_open: boolean; ml_fee: number
+  ml_batch_start: string; ml_class_days: string; ml_class_time: string; ml_seats_left: number
+  ml_free_slots_available: boolean
 }
 
 function Toggle({ value, onChange, label, description }: {
@@ -272,6 +275,7 @@ export default function SiteSettingsPage() {
       <p className="text-xs font-semibold text-chocolate-500 uppercase tracking-wide">Advanced Courses</p>
       <AdvancedCourseSection title="Advanced Web Technologies" prefix="adv_web" settings={settings} onChange={update} />
       <AdvancedCourseSection title="Cyber Range" prefix="cyber_range" settings={settings} onChange={update} />
+      <AdvancedCourseSection title="Machine Learning" prefix="ml" settings={settings} onChange={update} />
 
       <div className="flex items-center gap-3 pb-8">
         {saved && <span className="text-forest-600 text-sm font-medium">✓ Saved!</span>}
