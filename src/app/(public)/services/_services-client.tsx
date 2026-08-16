@@ -700,7 +700,7 @@ export default function ServicesClient() {
                 Plain-language summary of what we expect and what you can expect from us.
               </p>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2">
               {POLICY_ITEMS.map(item => (
                 <div key={item.title} className="bg-beige-50 border border-beige-200 rounded-xl p-5">
                   <h3 className="font-semibold text-chocolate-700 mb-1.5 text-sm">{item.title}</h3>

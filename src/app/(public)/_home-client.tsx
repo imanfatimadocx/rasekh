@@ -525,18 +525,18 @@ export default function HomePageClient() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-              <article className="rounded-2xl overflow-hidden border border-beige-200 shadow-sm bg-white flex flex-col">
+              <article className="rounded-2xl overflow-hidden border border-beige-200 shadow-sm bg-white flex flex-col" id="workshop">
                 <div className="h-52 relative">
                   <Image src="/images/3.jpg" alt="Cyber awareness free workshop for Pakistani women" fill className="object-cover" />
                   <div className="absolute inset-0 bg-forest-900/65" aria-hidden="true" />
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-6">
                     <span className="text-xs font-semibold uppercase tracking-widest text-forest-300 mb-2">Monthly · Free</span>
-                    <h3 className="text-xl font-bold leading-tight">&ldquo;Are you safe?&rdquo; Workshop</h3>
+                    <h3 className="text-xl font-bold leading-tight">&ldquo;Being your Favourite Friend&rdquo; a Workshop</h3>
                   </div>
                 </div>
                 <div className="p-7 flex flex-col flex-1">
                   <p className="text-chocolate-600 text-sm leading-relaxed mb-5">
-                    A free workshop on digital safety, cyber threats, and what Rasekh teaches, a perfect first step before enrolling.
+                    A free workshop on exploring yourself, finding your worth, and how being skillful leads you to becoming your own favorite friend.
                   </p>
                   {settings ? (
                     <div className="bg-beige-50 border border-beige-200 rounded-xl px-4 py-3 mb-5 space-y-1.5">
