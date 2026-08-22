@@ -34,6 +34,8 @@ const TABS = [
   { key: 'free_slot', label: 'Free Slot Apps' },
 ]
 
+type ColKey = 'name' | 'whatsapp' | 'email' | 'status' | 'age_group' | 'date'
+
 export default function RegistrationsPage() {
   const supabase = createClient()
   const [registrations, setRegistrations] = useState<Registration[]>([])
@@ -41,6 +43,7 @@ export default function RegistrationsPage() {
   const [activeTab, setActiveTab] = useState('workshop')
   const [expandedId, setExpandedId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  const [copiedCol, setCopiedCol] = useState<ColKey | null>(null)
   const hasFetched = useRef(false)
 
   const loadData = async () => {
@@ -80,13 +83,53 @@ export default function RegistrationsPage() {
     return registrations.filter(r => r.form_type === key && !r.is_waitlist).length
   }
 
+  function copyColumn(col: ColKey) {
+    const values = filtered.map(reg => {
+      switch (col) {
+        case 'name': return reg.name
+        case 'whatsapp': return reg.whatsapp
+        case 'email': return reg.email
+        case 'status': return reg.can_afford === 'yes' ? 'Paid' : reg.can_afford === 'no' ? 'Free Slot' : '—'
+        case 'age_group': return reg.age_group === 'under_16' ? '16 or under' : reg.age_group === 'above_16' ? 'Above 16' : '—'
+        case 'date': return new Date(reg.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+        default: return ''
+      }
+    }).join('\n')
+    navigator.clipboard.writeText(values)
+    setCopiedCol(col)
+    setTimeout(() => setCopiedCol(null), 2000)
+  }
+
+  const showStatus = activeTab !== 'waitlist' && activeTab !== 'workshop'
+  const showAgeGroup = activeTab === 'web_dev' || activeTab === 'programming' || activeTab === 'cyber'
+
+  function ColHeader({ col, label }: { col: ColKey; label: string }) {
+    return (
+      <th className="px-5 py-3 text-left whitespace-nowrap">
+        <button
+          onClick={() => copyColumn(col)}
+          title={`Copy all ${label} values`}
+          className="flex items-center gap-1.5 group">
+          <span className="font-semibold text-chocolate-600 group-hover:text-forest-600 transition text-sm">
+            {label}
+          </span>
+          <span className={`text-xs transition ${copiedCol === col ? 'text-forest-600' : 'text-chocolate-300 group-hover:text-forest-400'}`}>
+            {copiedCol === col ? '✓ copied' : '⎘'}
+          </span>
+        </button>
+      </th>
+    )
+  }
+
   if (loading) return <div className="py-16 text-center text-chocolate-500 text-sm">Loading...</div>
 
   return (
     <div className="space-y-5">
       <div>
         <h2 className="text-2xl font-bold text-chocolate-700">Registrations</h2>
-        <p className="text-sm text-chocolate-500 mt-1">{registrations.length} total registrations</p>
+        <p className="text-sm text-chocolate-500 mt-1">
+          {registrations.length} total · Click any column header to copy all values in that column
+        </p>
       </div>
 
       {/* Tabs */}
@@ -122,17 +165,13 @@ export default function RegistrationsPage() {
             <table className="min-w-full text-sm">
               <thead>
                 <tr className="bg-beige-100 border-b border-beige-200">
-                  <th className="px-5 py-3 text-left font-semibold text-chocolate-600 whitespace-nowrap">Name</th>
-                  <th className="px-5 py-3 text-left font-semibold text-chocolate-600 whitespace-nowrap">WhatsApp</th>
-                  <th className="px-5 py-3 text-left font-semibold text-chocolate-600 whitespace-nowrap">Email</th>
-                  {activeTab !== 'waitlist' && activeTab !== 'workshop' && (
-                    <th className="px-5 py-3 text-left font-semibold text-chocolate-600 whitespace-nowrap">Status</th>
-                  )}
-                  {(activeTab === 'web_dev' || activeTab === 'programming' || activeTab === 'cyber') && (
-                    <th className="px-5 py-3 text-left font-semibold text-chocolate-600 whitespace-nowrap">Age Group</th>
-                  )}
-                  <th className="px-5 py-3 text-left font-semibold text-chocolate-600 whitespace-nowrap">Date</th>
-                  <th className="px-5 py-3 text-left font-semibold text-chocolate-600 whitespace-nowrap">Actions</th>
+                  <ColHeader col="name" label="Name" />
+                  <ColHeader col="whatsapp" label="WhatsApp" />
+                  <ColHeader col="email" label="Email" />
+                  {showStatus && <ColHeader col="status" label="Status" />}
+                  {showAgeGroup && <ColHeader col="age_group" label="Age Group" />}
+                  <ColHeader col="date" label="Date" />
+                  <th className="px-5 py-3 text-left font-semibold text-chocolate-600 whitespace-nowrap text-sm">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-beige-100">
@@ -156,22 +195,18 @@ export default function RegistrationsPage() {
                       <td className="px-5 py-3 text-chocolate-600 whitespace-nowrap">
                         <a href={`mailto:${reg.email}`} className="hover:underline">{reg.email}</a>
                       </td>
-                      {activeTab !== 'waitlist' && activeTab !== 'workshop' && (
+                      {showStatus && (
                         <td className="px-5 py-3 whitespace-nowrap">
                           {reg.can_afford === 'yes' ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-forest-100 text-forest-700">
-                              ✓ Paid
-                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-forest-100 text-forest-700">✓ Paid</span>
                           ) : reg.can_afford === 'no' ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-amber-100 text-amber-700">
-                              Free Slot App
-                            </span>
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-amber-100 text-amber-700">Free Slot App</span>
                           ) : (
                             <span className="text-xs text-chocolate-400">—</span>
                           )}
                         </td>
                       )}
-                      {(activeTab === 'web_dev' || activeTab === 'programming' || activeTab === 'cyber') && (
+                      {showAgeGroup && (
                         <td className="px-5 py-3 whitespace-nowrap">
                           {reg.age_group === 'under_16' ? (
                             <span className="text-xs font-medium text-chocolate-600">16 or under</span>
@@ -202,7 +237,6 @@ export default function RegistrationsPage() {
                       </td>
                     </tr>
 
-                    {/* Expanded detail row */}
                     {expandedId === reg.id && (
                       <tr>
                         <td colSpan={8} className="px-5 py-4 bg-beige-50 border-t border-beige-200">
