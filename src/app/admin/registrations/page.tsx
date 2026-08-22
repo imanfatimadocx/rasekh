@@ -36,6 +36,30 @@ const TABS = [
 
 type ColKey = 'name' | 'whatsapp' | 'email' | 'status' | 'age_group' | 'date'
 
+// ── Col header with copy button ──────────────────────────────────────────────
+
+function ColHeader({
+  col, label, copiedCol, onCopy
+}: {
+  col: ColKey; label: string; copiedCol: ColKey | null; onCopy: (col: ColKey) => void
+}) {
+  return (
+    <th className="px-5 py-3 text-left whitespace-nowrap">
+      <button
+        onClick={() => onCopy(col)}
+        title={`Copy all ${label} values`}
+        className="flex items-center gap-1.5 group">
+        <span className="font-semibold text-chocolate-600 group-hover:text-forest-600 transition text-sm">
+          {label}
+        </span>
+        <span className={`text-xs transition ${copiedCol === col ? 'text-forest-600' : 'text-chocolate-300 group-hover:text-forest-400'}`}>
+          {copiedCol === col ? '✓ copied' : '⎘'}
+        </span>
+      </button>
+    </th>
+  )
+}
+
 export default function RegistrationsPage() {
   const supabase = createClient()
   const [registrations, setRegistrations] = useState<Registration[]>([])
@@ -103,23 +127,7 @@ export default function RegistrationsPage() {
   const showStatus = activeTab !== 'waitlist' && activeTab !== 'workshop'
   const showAgeGroup = activeTab === 'web_dev' || activeTab === 'programming' || activeTab === 'cyber'
 
-  function ColHeader({ col, label }: { col: ColKey; label: string }) {
-    return (
-      <th className="px-5 py-3 text-left whitespace-nowrap">
-        <button
-          onClick={() => copyColumn(col)}
-          title={`Copy all ${label} values`}
-          className="flex items-center gap-1.5 group">
-          <span className="font-semibold text-chocolate-600 group-hover:text-forest-600 transition text-sm">
-            {label}
-          </span>
-          <span className={`text-xs transition ${copiedCol === col ? 'text-forest-600' : 'text-chocolate-300 group-hover:text-forest-400'}`}>
-            {copiedCol === col ? '✓ copied' : '⎘'}
-          </span>
-        </button>
-      </th>
-    )
-  }
+
 
   if (loading) return <div className="py-16 text-center text-chocolate-500 text-sm">Loading...</div>
 
@@ -165,12 +173,12 @@ export default function RegistrationsPage() {
             <table className="min-w-full text-sm">
               <thead>
                 <tr className="bg-beige-100 border-b border-beige-200">
-                  <ColHeader col="name" label="Name" />
-                  <ColHeader col="whatsapp" label="WhatsApp" />
-                  <ColHeader col="email" label="Email" />
-                  {showStatus && <ColHeader col="status" label="Status" />}
-                  {showAgeGroup && <ColHeader col="age_group" label="Age Group" />}
-                  <ColHeader col="date" label="Date" />
+                  <ColHeader col="name" label="Name" copiedCol={copiedCol} onCopy={copyColumn} />
+                  <ColHeader col="whatsapp" label="WhatsApp" copiedCol={copiedCol} onCopy={copyColumn} />
+                  <ColHeader col="email" label="Email" copiedCol={copiedCol} onCopy={copyColumn} />
+                  {showStatus && <ColHeader col="status" label="Status" copiedCol={copiedCol} onCopy={copyColumn} />}
+                  {showAgeGroup && <ColHeader col="age_group" label="Age Group" copiedCol={copiedCol} onCopy={copyColumn} />}
+                  <ColHeader col="date" label="Date" copiedCol={copiedCol} onCopy={copyColumn} />
                   <th className="px-5 py-3 text-left font-semibold text-chocolate-600 whitespace-nowrap text-sm">Actions</th>
                 </tr>
               </thead>
