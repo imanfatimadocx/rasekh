@@ -5,7 +5,7 @@ const COURSE_TEMPLATES: Record<string, string> = {
   'Web Development': '/certificates/web-temp.pdf',
   'Cyber Security': '/certificates/cysec-temp.pdf',
   'Intro to Cybersecurity': '/certificates/cysec-temp.pdf',  // ← add this
-  'Programming - Intro to AI': '/certificates/prog-temp.pdf',
+  'Programming': '/certificates/prog-temp.pdf',
   'Programming — Intro to AI': '/certificates/prog-temp.pdf',
 }
 
