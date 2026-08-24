@@ -54,6 +54,15 @@ export async function generateCertificate(
 export function downloadPdf(bytes: Uint8Array, filename: string) {
   const blob = new Blob([bytes.buffer as ArrayBuffer], { type: 'application/pdf' })
   const url = URL.createObjectURL(blob)
+
+  // iOS Safari doesn't support programmatic download — open in new tab instead
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+  if (isIOS) {
+    window.open(url, '_blank')
+    setTimeout(() => URL.revokeObjectURL(url), 10000)
+    return
+  }
+
   const a = document.createElement('a')
   a.href = url
   a.download = filename
