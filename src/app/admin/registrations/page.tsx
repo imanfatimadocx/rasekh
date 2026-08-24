@@ -1,5 +1,4 @@
 'use client'
-
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 
@@ -31,27 +30,27 @@ const TABS = [
   { key: 'cyber_range', label: 'Cyber Range' },
   { key: 'ml', label: 'ML' },
   { key: 'waitlist', label: 'Waitlist' },
-  { key: 'free_slot', label: 'Free Slot Apps' },
 ]
+
+const COURSE_LABELS: Record<string, string> = {
+  workshop: 'Workshop',
+  web_dev: 'Web Dev',
+  programming: 'Programming',
+  cyber: 'Cyber Security',
+  adv_web: 'Adv. Web Tech',
+  cyber_range: 'Cyber Range',
+  ml: 'Machine Learning',
+}
 
 type ColKey = 'name' | 'whatsapp' | 'email' | 'status' | 'age_group' | 'date'
 
-// ── Col header with copy button ──────────────────────────────────────────────
-
-function ColHeader({
-  col, label, copiedCol, onCopy
-}: {
+function ColHeader({ col, label, copiedCol, onCopy }: {
   col: ColKey; label: string; copiedCol: ColKey | null; onCopy: (col: ColKey) => void
 }) {
   return (
     <th className="px-5 py-3 text-left whitespace-nowrap">
-      <button
-        onClick={() => onCopy(col)}
-        title={`Copy all ${label} values`}
-        className="flex items-center gap-1.5 group">
-        <span className="font-semibold text-chocolate-600 group-hover:text-forest-600 transition text-sm">
-          {label}
-        </span>
+      <button onClick={() => onCopy(col)} title={`Copy all ${label} values`} className="flex items-center gap-1.5 group">
+        <span className="font-semibold text-chocolate-600 group-hover:text-forest-600 transition text-sm">{label}</span>
         <span className={`text-xs transition ${copiedCol === col ? 'text-forest-600' : 'text-chocolate-300 group-hover:text-forest-400'}`}>
           {copiedCol === col ? '✓ copied' : '⎘'}
         </span>
@@ -70,19 +69,18 @@ export default function RegistrationsPage() {
   const [copiedCol, setCopiedCol] = useState<ColKey | null>(null)
   const hasFetched = useRef(false)
 
-  const loadData = async () => {
-    const { data } = await supabase
-      .from('registrations')
-      .select('*')
-      .order('created_at', { ascending: false })
-    setRegistrations((data ?? []) as Registration[])
-    setLoading(false)
-  }
-
   useEffect(() => {
     if (hasFetched.current) return
     hasFetched.current = true
-    loadData()
+    const run = async () => {
+      const { data } = await supabase
+        .from('registrations')
+        .select('*')
+        .order('created_at', { ascending: false })
+      setRegistrations((data ?? []) as Registration[])
+      setLoading(false)
+    }
+    run()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
@@ -95,15 +93,15 @@ export default function RegistrationsPage() {
     if (expandedId === id) setExpandedId(null)
   }
 
+  // For waitlist tab: show all waitlist entries (any course)
+  // For course tabs: show paid + free slot for that course (no separate free_slot tab)
   const filtered = (() => {
     if (activeTab === 'waitlist') return registrations.filter(r => r.is_waitlist)
-    if (activeTab === 'free_slot') return registrations.filter(r => r.can_afford === 'no')
     return registrations.filter(r => r.form_type === activeTab && !r.is_waitlist)
   })()
 
   const countFor = (key: string) => {
     if (key === 'waitlist') return registrations.filter(r => r.is_waitlist).length
-    if (key === 'free_slot') return registrations.filter(r => r.can_afford === 'no').length
     return registrations.filter(r => r.form_type === key && !r.is_waitlist).length
   }
 
@@ -126,8 +124,7 @@ export default function RegistrationsPage() {
 
   const showStatus = activeTab !== 'waitlist' && activeTab !== 'workshop'
   const showAgeGroup = activeTab === 'web_dev' || activeTab === 'programming' || activeTab === 'cyber'
-
-
+  const showCourse = activeTab === 'waitlist'
 
   if (loading) return <div className="py-16 text-center text-chocolate-500 text-sm">Loading...</div>
 
@@ -162,7 +159,6 @@ export default function RegistrationsPage() {
         })}
       </div>
 
-      {/* Table */}
       {filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-beige-300 py-16 text-center text-chocolate-500 text-sm">
           No registrations in this category yet.
@@ -176,6 +172,9 @@ export default function RegistrationsPage() {
                   <ColHeader col="name" label="Name" copiedCol={copiedCol} onCopy={copyColumn} />
                   <ColHeader col="whatsapp" label="WhatsApp" copiedCol={copiedCol} onCopy={copyColumn} />
                   <ColHeader col="email" label="Email" copiedCol={copiedCol} onCopy={copyColumn} />
+                  {showCourse && (
+                    <th className="px-5 py-3 text-left font-semibold text-chocolate-600 whitespace-nowrap text-sm">Course</th>
+                  )}
                   {showStatus && <ColHeader col="status" label="Status" copiedCol={copiedCol} onCopy={copyColumn} />}
                   {showAgeGroup && <ColHeader col="age_group" label="Age Group" copiedCol={copiedCol} onCopy={copyColumn} />}
                   <ColHeader col="date" label="Date" copiedCol={copiedCol} onCopy={copyColumn} />
@@ -196,24 +195,34 @@ export default function RegistrationsPage() {
                       </td>
                       <td className="px-5 py-3 text-chocolate-600 whitespace-nowrap">
                         <a href={`https://wa.me/${reg.whatsapp.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer"
-                          className="text-forest-600 hover:underline">
-                          {reg.whatsapp}
-                        </a>
+                          className="text-forest-600 hover:underline">{reg.whatsapp}</a>
                       </td>
                       <td className="px-5 py-3 text-chocolate-600 whitespace-nowrap">
                         <a href={`mailto:${reg.email}`} className="hover:underline">{reg.email}</a>
                       </td>
+
+                      {/* Waitlist: show which course */}
+                      {showCourse && (
+                        <td className="px-5 py-3 whitespace-nowrap">
+                          <span className="text-xs font-semibold px-2 py-1 rounded-full bg-beige-200 text-chocolate-600">
+                            {COURSE_LABELS[reg.form_type] ?? reg.form_type}
+                          </span>
+                        </td>
+                      )}
+
+                      {/* Course tabs: show paid/free slot tag */}
                       {showStatus && (
                         <td className="px-5 py-3 whitespace-nowrap">
                           {reg.can_afford === 'yes' ? (
                             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-forest-100 text-forest-700">✓ Paid</span>
                           ) : reg.can_afford === 'no' ? (
-                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-amber-100 text-amber-700">Free Slot App</span>
+                            <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-amber-100 text-amber-700">🎓 Free Slot</span>
                           ) : (
                             <span className="text-xs text-chocolate-400">-</span>
                           )}
                         </td>
                       )}
+
                       {showAgeGroup && (
                         <td className="px-5 py-3 whitespace-nowrap">
                           {reg.age_group === 'under_16' ? (
@@ -225,19 +234,17 @@ export default function RegistrationsPage() {
                           )}
                         </td>
                       )}
+
                       <td className="px-5 py-3 text-chocolate-500 whitespace-nowrap text-xs">
                         {new Date(reg.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                       </td>
                       <td className="px-5 py-3 whitespace-nowrap">
                         <div className="flex items-center gap-3">
-                          <button
-                            onClick={() => setExpandedId(expandedId === reg.id ? null : reg.id)}
+                          <button onClick={() => setExpandedId(expandedId === reg.id ? null : reg.id)}
                             className="text-xs text-forest-600 hover:underline font-medium">
                             {expandedId === reg.id ? 'Hide' : 'Details'}
                           </button>
-                          <button
-                            onClick={() => deleteRegistration(reg.id)}
-                            disabled={deletingId === reg.id}
+                          <button onClick={() => deleteRegistration(reg.id)} disabled={deletingId === reg.id}
                             className="text-xs text-red-500 hover:text-red-700 font-medium disabled:opacity-50">
                             {deletingId === reg.id ? 'Deleting...' : 'Delete'}
                           </button>

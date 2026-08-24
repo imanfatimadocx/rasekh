@@ -1,5 +1,4 @@
 'use client'
-
 import { useEffect, useState } from 'react'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
@@ -7,7 +6,6 @@ import type { Batch, Course } from '@/types'
 
 interface BatchWithCourse extends Batch {
   course: Course
-  enrollment_count?: number
 }
 
 export default function AdminBatchesPage() {
@@ -16,8 +14,9 @@ export default function AdminBatchesPage() {
   const [loading, setLoading] = useState(true)
   const [showForm, setShowForm] = useState(false)
   const [form, setForm] = useState({ course_id: '', name: '', start_date: '', end_date: '' })
-  const [formStatus, setFormStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
+  const [formStatus, setFormStatus] = useState<'idle' | 'loading' | 'error'>('idle')
   const [tab, setTab] = useState<'beginner' | 'advanced'>('beginner')
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   async function fetchData() {
     const supabase = createClient()
@@ -49,7 +48,57 @@ export default function AdminBatchesPage() {
     fetchData()
   }
 
-  const filtered = batches.filter(b => b.course?.level === tab)
+  async function toggleActive(batch: BatchWithCourse) {
+    setTogglingId(batch.id)
+    const supabase = createClient()
+    await supabase.from('batches').update({ is_active: !batch.is_active }).eq('id', batch.id)
+    setBatches(prev => prev.map(b => b.id === batch.id ? { ...b, is_active: !b.is_active } : b))
+    setTogglingId(null)
+  }
+
+  const levelBatches = batches.filter(b => b.course?.level === tab)
+  const activeBatches = levelBatches.filter(b => b.is_active)
+  const inactiveBatches = levelBatches.filter(b => !b.is_active)
+
+  function BatchCard({ batch }: { batch: BatchWithCourse }) {
+    return (
+      <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm hover:shadow-md hover:border-forest-300 transition relative">
+        <div className="flex items-start justify-between mb-3">
+          <Link href={`/admin/batches/${batch.id}`} className="flex-1 min-w-0">
+            <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full mb-2 ${
+              batch.course?.level === 'beginner' ? 'bg-forest-100 text-forest-700' : 'bg-chocolate-400 text-white'
+            }`}>
+              {batch.course?.level}
+            </span>
+            <h3 className="font-bold text-chocolate-700">{batch.name}</h3>
+            <p className="text-sm text-chocolate-500 mt-0.5">{batch.course?.title}</p>
+          </Link>
+          {/* Toggle button */}
+          <button
+            onClick={(e) => { e.preventDefault(); toggleActive(batch) }}
+            disabled={togglingId === batch.id}
+            title={batch.is_active ? 'Mark as Inactive' : 'Mark as Active'}
+            className={`ml-3 shrink-0 w-10 h-6 rounded-full transition-colors relative disabled:opacity-50 ${
+              batch.is_active ? 'bg-forest-500' : 'bg-beige-400'
+            }`}>
+            <span className={`absolute top-1 w-4 h-4 bg-white rounded-full shadow transition-transform ${
+              batch.is_active ? 'translate-x-5' : 'translate-x-1'
+            }`} />
+          </button>
+        </div>
+        {(batch.start_date || batch.end_date) && (
+          <p className="text-xs text-chocolate-400 mb-3">
+            {batch.start_date ? new Date(batch.start_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '-'}
+            {' → '}
+            {batch.end_date ? new Date(batch.end_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Ongoing'}
+          </p>
+        )}
+        <Link href={`/admin/batches/${batch.id}`} className="text-xs text-forest-600 font-medium hover:underline">
+          View batch →
+        </Link>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -119,48 +168,51 @@ export default function AdminBatchesPage() {
         </div>
       )}
 
-      {/* Tabs */}
+      {/* Level tabs */}
       <div className="flex gap-2">
         {(['beginner', 'advanced'] as const).map(t => (
           <button key={t} onClick={() => setTab(t)}
-            className={`px-5 py-2 rounded-lg text-sm font-medium transition capitalize ${tab === t ? 'bg-forest-600 text-white' : 'bg-white text-chocolate-600 border border-beige-300 hover:bg-beige-100'}`}>
+            className={`px-5 py-2 rounded-lg text-sm font-medium transition capitalize ${
+              tab === t ? 'bg-forest-600 text-white' : 'bg-white text-chocolate-600 border border-beige-300 hover:bg-beige-100'
+            }`}>
             {t} Courses
           </button>
         ))}
       </div>
 
-      {/* Batches grid */}
       {loading ? (
         <div className="py-16 text-center text-chocolate-500 text-sm">Loading batches...</div>
-      ) : filtered.length === 0 ? (
+      ) : levelBatches.length === 0 ? (
         <div className="bg-white rounded-2xl border border-beige-300 py-16 text-center text-chocolate-500 text-sm">
           No {tab} batches yet.
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filtered.map(batch => (
-            <Link key={batch.id} href={`/admin/batches/${batch.id}`}
-              className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm hover:shadow-md hover:border-forest-300 transition block">
-              <div className="flex items-start justify-between mb-3">
-                <div>
-                  <span className={`inline-block text-xs font-semibold px-2 py-0.5 rounded-full mb-2 ${batch.course?.level === 'beginner' ? 'bg-forest-100 text-forest-700' : 'bg-chocolate-400 text-white'}`}>
-                    {batch.course?.level}
-                  </span>
-                  <h3 className="font-bold text-chocolate-700">{batch.name}</h3>
-                  <p className="text-sm text-chocolate-500 mt-0.5">{batch.course?.title}</p>
-                </div>
-                <div className={`w-3 h-3 rounded-full mt-1 ${batch.is_active ? 'bg-forest-500' : 'bg-beige-400'}`} title={batch.is_active ? 'Active' : 'Inactive'} />
+        <div className="space-y-8">
+          {/* Active batches */}
+          {activeBatches.length > 0 && (
+            <div>
+              <div className="flex items-center gap-2 mb-4">
+                <span className="w-2 h-2 bg-forest-500 rounded-full" />
+                <h3 className="font-semibold text-chocolate-700 text-sm uppercase tracking-wider">Active ({activeBatches.length})</h3>
               </div>
-              {(batch.start_date || batch.end_date) && (
-                <p className="text-xs text-chocolate-400 mb-3">
-                  {batch.start_date ? new Date(batch.start_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '-'}
-                  {' → '}
-                  {batch.end_date ? new Date(batch.end_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Ongoing'}
-                </p>
-              )}
-              <p className="text-xs text-forest-600 font-medium">View batch →</p>
-            </Link>
-          ))}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                {activeBatches.map(batch => <BatchCard key={batch.id} batch={batch} />)}
+              </div>
+            </div>
+          )}
+
+          {/* Inactive batches */}
+          {inactiveBatches.length > 0 && (
+            <div>
+              <div className="flex items-center gap-2 mb-4">
+                <span className="w-2 h-2 bg-beige-400 rounded-full" />
+                <h3 className="font-semibold text-chocolate-500 text-sm uppercase tracking-wider">Inactive ({inactiveBatches.length})</h3>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 opacity-75">
+                {inactiveBatches.map(batch => <BatchCard key={batch.id} batch={batch} />)}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>
