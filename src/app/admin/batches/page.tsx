@@ -153,7 +153,7 @@ export default function AdminBatchesPage() {
               </div>
               {(batch.start_date || batch.end_date) && (
                 <p className="text-xs text-chocolate-400 mb-3">
-                  {batch.start_date ? new Date(batch.start_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '—'}
+                  {batch.start_date ? new Date(batch.start_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) : '-'}
                   {' → '}
                   {batch.end_date ? new Date(batch.end_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Ongoing'}
                 </p>

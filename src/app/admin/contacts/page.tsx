@@ -96,7 +96,7 @@ export default function AdminContactsPage() {
                       <td className="px-6 py-4 text-chocolate-600 whitespace-nowrap">
                         {c.phone
                           ? <a href={`https://wa.me/${c.phone.replace(/\D/g, '')}`} target="_blank" rel="noopener noreferrer" className="hover:text-forest-600 transition">{c.phone}</a>
-                          : '—'}
+                          : '-'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className="bg-forest-100 text-forest-700 text-xs px-2 py-1 rounded-full font-medium">

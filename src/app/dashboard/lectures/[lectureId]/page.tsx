@@ -1,9 +1,9 @@
 'use client'
-
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
+import { recalculatePerformance } from '@/lib/recalculate-performance'
 import type { Lecture, Quiz, QuizSubmission, Assignment, AssignmentSubmission } from '@/types'
 
 function getEmbedUrl(url: string): string | null {
@@ -14,6 +14,16 @@ function getEmbedUrl(url: string): string | null {
     if (gd) return `https://drive.google.com/file/d/${gd[1]}/preview`
     return null
   } catch { return null }
+}
+
+// Show "score/total" if total is set, just "score" if not
+function scoreLabel(score: number, total: number | null | undefined): string {
+  return total ? `${score}/${total}` : `${score}`
+}
+
+// Use total for thresholds if set, otherwise use score as 100% (always "good")
+function scoreRatio(score: number, total: number | null | undefined): number {
+  return total ? score / total : 1
 }
 
 export default function LecturePage() {
@@ -74,6 +84,7 @@ export default function LecturePage() {
       setLoading(false)
     }
     fetchAll()
+      // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lectureId])
 
   async function submitQuiz() {
@@ -81,10 +92,11 @@ export default function LecturePage() {
     if (answers.includes(-1)) { alert('Please answer all questions before submitting.'); return }
     setQuizSubmitting(true)
 
-    const totalMarks = quiz.total_marks ?? 100
+    // const totalMarks = quiz.total_marks ?? quiz.questions.length
     const correct = answers.filter((a, i) => a === quiz.questions[i].answer).length
-    // Score is out of total_marks, proportional to correct answers
-    const score = Math.round((correct / quiz.questions.length) * totalMarks)
+    const score = quiz.total_marks
+      ? Math.round((correct / quiz.questions.length) * quiz.total_marks)
+      : correct
 
     const { error } = await supabase.from('quiz_submissions').upsert({
       quiz_id: quiz.id,
@@ -100,11 +112,7 @@ export default function LecturePage() {
       return
     }
 
-    await fetch('/api/recalculate-performance', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ studentId: userId, quizId: quiz.id, batchId }),
-    })
+if (batchId) await recalculatePerformance(supabase, userId, batchId)
 
     setQuizResult(score)
     setQuizSubmitting(false)
@@ -135,6 +143,9 @@ export default function LecturePage() {
     const { data } = await supabase.from('assignment_submissions')
       .select('*').eq('assignment_id', assignment.id).eq('student_id', userId).single()
     setAssignSub(data)
+    if (batchId) await recalculatePerformance(supabase, userId, batchId)
+setAssignDone(true)
+setAssignSubmitting(false)
     setAssignDone(true)
     setAssignSubmitting(false)
   }
@@ -193,11 +204,13 @@ export default function LecturePage() {
             <h3 className="font-semibold text-chocolate-700">{quiz.title}</h3>
             {quizSub && (
               <span className={`text-sm font-bold px-3 py-1 rounded-full ${
-                quizSub.score >= (quiz.total_marks ?? 100) * 0.8 ? 'bg-forest-100 text-forest-700'
-                : quizSub.score >= (quiz.total_marks ?? 100) * 0.5 ? 'bg-yellow-100 text-yellow-700'
-                : 'bg-red-100 text-red-700'
+                scoreRatio(quizSub.score, quiz.total_marks) >= 0.8
+                  ? 'bg-forest-100 text-forest-700'
+                  : scoreRatio(quizSub.score, quiz.total_marks) >= 0.5
+                    ? 'bg-yellow-100 text-yellow-700'
+                    : 'bg-red-100 text-red-700'
               }`}>
-                Score: {quizSub.score}/{quiz.total_marks ?? 100}
+                Score: {scoreLabel(quizSub.score, quiz.total_marks)}
               </span>
             )}
           </div>
@@ -206,25 +219,28 @@ export default function LecturePage() {
             {quizSub ? (
               <div className="text-center py-4">
                 <p className="font-bold text-chocolate-700 text-lg">
-                  You scored {quizSub.score}/{quiz.total_marks ?? 100}
+                  You scored {scoreLabel(quizSub.score, quiz.total_marks)}
                 </p>
                 <p className="text-sm text-chocolate-500 mt-1">
-                  {quizSub.score >= (quiz.total_marks ?? 100) * 0.8
+                  {scoreRatio(quizSub.score, quiz.total_marks) >= 0.8
                     ? 'Excellent work!'
-                    : quizSub.score >= (quiz.total_marks ?? 100) * 0.5
-                      ? 'Good effort — keep practising!'
-                      : 'Keep studying — you can do this!'}
+                    : scoreRatio(quizSub.score, quiz.total_marks) >= 0.5
+                      ? 'Good effort - keep practising!'
+                      : 'Keep studying - you can do this!'}
                 </p>
               </div>
             ) : quizResult !== null ? (
               <div className="text-center py-4">
                 <p className="font-bold text-chocolate-700 text-lg">
-                  You scored {quizResult}/{quiz.total_marks ?? 100}
+                  You scored {scoreLabel(quizResult, quiz.total_marks)}
                 </p>
                 <p className="text-sm text-chocolate-500 mt-1">Submission saved successfully.</p>
               </div>
             ) : (
               <>
+                {quiz.total_marks && (
+                  <p className="text-xs text-chocolate-400">Total marks: {quiz.total_marks}</p>
+                )}
                 {quiz.questions.map((q, qi) => (
                   <div key={qi} className="space-y-3">
                     <p className="font-medium text-chocolate-700 text-sm">Q{qi + 1}. {q.q}</p>
@@ -264,14 +280,17 @@ export default function LecturePage() {
             <h3 className="font-semibold text-chocolate-700">{assignment.title}</h3>
             {assignSub?.grade != null && (
               <span className={`text-sm font-bold px-3 py-1 rounded-full ${
-                (assignSub.grade / (assignment.total_marks ?? 100)) >= 0.8 ? 'bg-forest-100 text-forest-700'
-                : (assignSub.grade / (assignment.total_marks ?? 100)) >= 0.5 ? 'bg-yellow-100 text-yellow-700'
-                : 'bg-red-100 text-red-700'
+                scoreRatio(assignSub.grade, assignment.total_marks) >= 0.8
+                  ? 'bg-forest-100 text-forest-700'
+                  : scoreRatio(assignSub.grade, assignment.total_marks) >= 0.5
+                    ? 'bg-yellow-100 text-yellow-700'
+                    : 'bg-red-100 text-red-700'
               }`}>
-                Grade: {assignSub.grade}/{assignment.total_marks ?? 100}
+                Grade: {scoreLabel(assignSub.grade, assignment.total_marks)}
               </span>
             )}
           </div>
+
           <div className="px-6 py-6 space-y-5">
             {assignment.instructions && (
               <div className="bg-beige-100 rounded-lg p-4">
@@ -286,7 +305,9 @@ export default function LecturePage() {
                 })}
               </p>
             )}
-            <p className="text-xs text-chocolate-400">Total marks: {assignment.total_marks ?? 100}</p>
+            {assignment.total_marks && (
+              <p className="text-xs text-chocolate-400">Total marks: {assignment.total_marks}</p>
+            )}
 
             {assignSub ? (
               <div className="space-y-3">
@@ -301,7 +322,7 @@ export default function LecturePage() {
                   </div>
                 )}
                 {assignSub.grade == null && (
-                  <p className="text-xs text-chocolate-400">Submitted — awaiting grading.</p>
+                  <p className="text-xs text-chocolate-400">Submitted - awaiting grading.</p>
                 )}
               </div>
             ) : assignDone ? (

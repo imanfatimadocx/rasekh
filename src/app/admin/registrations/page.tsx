@@ -113,8 +113,8 @@ export default function RegistrationsPage() {
         case 'name': return reg.name
         case 'whatsapp': return reg.whatsapp
         case 'email': return reg.email
-        case 'status': return reg.can_afford === 'yes' ? 'Paid' : reg.can_afford === 'no' ? 'Free Slot' : '—'
-        case 'age_group': return reg.age_group === 'under_16' ? '16 or under' : reg.age_group === 'above_16' ? 'Above 16' : '—'
+        case 'status': return reg.can_afford === 'yes' ? 'Paid' : reg.can_afford === 'no' ? 'Free Slot' : '-'
+        case 'age_group': return reg.age_group === 'under_16' ? '16 or under' : reg.age_group === 'above_16' ? 'Above 16' : '-'
         case 'date': return new Date(reg.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
         default: return ''
       }
@@ -210,7 +210,7 @@ export default function RegistrationsPage() {
                           ) : reg.can_afford === 'no' ? (
                             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-amber-100 text-amber-700">Free Slot App</span>
                           ) : (
-                            <span className="text-xs text-chocolate-400">—</span>
+                            <span className="text-xs text-chocolate-400">-</span>
                           )}
                         </td>
                       )}
@@ -221,7 +221,7 @@ export default function RegistrationsPage() {
                           ) : reg.age_group === 'above_16' ? (
                             <span className="text-xs font-medium text-chocolate-600">Above 16</span>
                           ) : (
-                            <span className="text-xs text-chocolate-400">—</span>
+                            <span className="text-xs text-chocolate-400">-</span>
                           )}
                         </td>
                       )}

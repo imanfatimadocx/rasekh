@@ -189,7 +189,7 @@ export default function DashboardPage() {
           </div>
           <p className="text-xs text-forest-400 mt-2">
             {percent < 100
-              ? `${100 - percent}% remaining to unlock your certificate`
+              ? `${50 - percent}% remaining to unlock your certificate`
               : ' Course complete! Your certificate is ready.'}
           </p>
         </div>
@@ -200,7 +200,7 @@ export default function DashboardPage() {
         <div className="bg-yellow-50 border border-yellow-300 rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center shrink-0">
-              <span className="text-2xl">🏆</span>
+              <span className="text-2xl"></span>
             </div>
             <div>
               <p className="font-bold text-chocolate-700">Certificate Unlocked!</p>

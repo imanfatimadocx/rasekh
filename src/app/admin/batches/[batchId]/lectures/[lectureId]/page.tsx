@@ -546,7 +546,7 @@ export default function LectureManagePage() {
 
                     <div>
                       <label className="block text-xs font-medium text-chocolate-600 mb-2">
-                        Options — <span className="text-forest-600">click the circle to mark the correct answer</span>
+                        Options - <span className="text-forest-600">click the circle to mark the correct answer</span>
                       </label>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {q.options.map((opt, oi) => (
@@ -574,7 +574,7 @@ export default function LectureManagePage() {
                       </div>
                       {q.answer >= 0 && (
                         <p className="text-xs text-forest-600 mt-1">
-                          ✓ Correct answer: Option {String.fromCharCode(65 + q.answer)} — &quot;{q.options[q.answer] || 'not filled yet'}&quot;
+                          ✓ Correct answer: Option {String.fromCharCode(65 + q.answer)} - &quot;{q.options[q.answer] || 'not filled yet'}&quot;
                         </p>
                       )}
                     </div>
@@ -666,8 +666,8 @@ export default function LectureManagePage() {
                   quizScore >= quizTotalMarks * 0.8 ? 'text-forest-600'
                   : quizScore >= quizTotalMarks * 0.5 ? 'text-amber-600' : 'text-red-500'
                 }`}>
-                  {quizScore >= quizTotalMarks * 0.8 ? '🎉 Excellent work!'
-                  : quizScore >= quizTotalMarks * 0.5 ? '📚 Good effort — review the mistakes below.'
+                  {quizScore >= quizTotalMarks * 0.8 ? ' Excellent work!'
+                  : quizScore >= quizTotalMarks * 0.5 ? '📚 Good effort - review the mistakes below.'
                   : '❌ Keep studying and try again.'}
                 </p>
               </div>

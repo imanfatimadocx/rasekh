@@ -32,7 +32,7 @@ type ModalState = {
 const BEGINNER_STATIC = [
   {
     key: 'web_dev' as ModalCourseKey, title: 'Web Development', tag: 'Beginner',
-    whoFor: 'For those who look at a website and wonder how it was built — and wish they had their own corner of the internet.',
+    whoFor: 'For those who look at a website and wonder how it was built - and wish they had their own corner of the internet.',
     howHelps: 'You will go from not knowing what HTML stands for to building and deploying fully functional, styled websites. Every concept is taught from scratch.',
     outcomes: ['Build and deploy your own website', 'Understand how the web works', 'Portfolio-ready projects', 'Foundation for advanced web tech'],
     roadmap: [
@@ -49,8 +49,8 @@ const BEGINNER_STATIC = [
     ),
   },
   {
-    key: 'programming' as ModalCourseKey, title: 'Programming — Intro to AI', tag: 'Beginner',
-    whoFor: 'For students who wonder if AI will take over their job — and want to be on the building side, not the replaced side.',
+    key: 'programming' as ModalCourseKey, title: 'Programming - Intro to AI', tag: 'Beginner',
+    whoFor: 'For students who wonder if AI will take over their job - and want to be on the building side, not the replaced side.',
     howHelps: 'Introduces logical thinking and programming fundamentals through Python and Java. You will learn to write programs that solve real problems.',
     outcomes: ['Write Python and Java programs', 'Understand core programming concepts', 'Solve problems using data structures', 'Foundation for AI and machine learning'],
     roadmap: [
@@ -68,7 +68,7 @@ const BEGINNER_STATIC = [
   },
   {
     key: 'cyber' as ModalCourseKey, title: 'Cyber Security', tag: 'Beginner',
-    whoFor: 'For anyone who ever wondered if they were safe online — and for every girl who secretly always wanted to be a hacker.',
+    whoFor: 'For anyone who ever wondered if they were safe online - and for every girl who secretly always wanted to be a hacker.',
     howHelps: 'Breaks down cybersecurity from scratch. You will understand how attacks happen and how to defend against them, with practical labs using real tools.',
     outcomes: ['Understand how hackers think', 'Use Kali Linux for security tasks', 'Complete beginner-level CTF challenges', 'Career roadmap in cybersecurity'],
     roadmap: [
@@ -127,9 +127,9 @@ const ADVANCED_STATIC = [
   },
   {
     key: 'ml' as ModalCourseKey, title: 'Machine Learning', tag: 'Advanced',
-    prereq: 'Programming — Intro to AI (or equivalent)',
+    prereq: 'Programming - Intro to AI (or equivalent)',
     whoFor: 'Students who have completed the Programming course and want to understand how AI actually learns and how to build intelligent systems from scratch.',
-    howHelps: 'Takes you from Python basics into the full machine learning pipeline — data, models, training, evaluation, and deployment. You will build and ship real ML projects.',
+    howHelps: 'Takes you from Python basics into the full machine learning pipeline - data, models, training, evaluation, and deployment. You will build and ship real ML projects.',
     outcomes: ['Build and evaluate ML models', 'Work with real-world datasets', 'Understand deep learning fundamentals', 'Use TensorFlow or PyTorch', 'Complete end-to-end ML projects'],
     roadmap: [
       { n: '01', title: 'Python for ML', desc: 'NumPy, Pandas, Matplotlib, and data wrangling.' },
@@ -350,7 +350,7 @@ function BeginnerCard({ course, onRegister }: { course: BeginnerData; onRegister
           className={`inline-block font-semibold px-8 py-3.5 rounded-xl transition text-white text-sm ${
             course.isOpen ? 'bg-forest-600 hover:bg-forest-700' : 'bg-chocolate-600 hover:bg-chocolate-700'
           }`}>
-          {course.isOpen ? `Register for ${course.title}` : `Join Waitlist — ${course.title}`}
+          {course.isOpen ? `Register for ${course.title}` : `Join Waitlist - ${course.title}`}
         </button>
       </div>
     </article>
@@ -435,7 +435,7 @@ function AdvancedCard({ course, onRegister }: { course: AdvancedData; onRegister
           className={`inline-block font-semibold px-8 py-3.5 rounded-xl transition text-white text-sm ${
             course.isOpen ? 'bg-forest-600 hover:bg-forest-700' : 'bg-chocolate-600 hover:bg-chocolate-700'
           }`}>
-          {course.isOpen ? `Register for ${course.title}` : `Join Waitlist — ${course.title}`}
+          {course.isOpen ? `Register for ${course.title}` : `Join Waitlist - ${course.title}`}
         </button>
       </div>
     </article>
@@ -519,7 +519,7 @@ export default function ServicesClient() {
           </div>
         </section>
 
-        {/* ── BEGINNER COURSES — horizontal scroll ────────────────────── */}
+        {/* ── BEGINNER COURSES - horizontal scroll ────────────────────── */}
         <section id="beginner" aria-labelledby="beginner-heading" className="py-20 bg-beige-100">
           <div className="max-w-6xl mx-auto px-6 md:px-12 mb-8">
             <p className="text-forest-600 text-sm font-semibold uppercase tracking-widest mb-2">Start here</p>
@@ -548,7 +548,7 @@ export default function ServicesClient() {
           </div>
         </section>
 
-        {/* ── ADVANCED COURSES — horizontal scroll ─────────────────────── */}
+        {/* ── ADVANCED COURSES - horizontal scroll ─────────────────────── */}
         <section id="advanced" aria-labelledby="advanced-heading" className="py-20 bg-white">
           <div className="max-w-6xl mx-auto px-6 md:px-12 mb-8">
             <p className="text-chocolate-500 text-sm font-semibold uppercase tracking-widest mb-2">Level up</p>
@@ -652,7 +652,7 @@ export default function ServicesClient() {
                   className={`w-full font-semibold py-3.5 rounded-xl transition text-white text-sm ${
                     selectedCourse.isOpen ? 'bg-forest-600 hover:bg-forest-700' : 'bg-chocolate-600 hover:bg-chocolate-700'
                   }`}>
-                  {selectedCourse.isOpen ? `Register for ${selectedCourse.title}` : `Join Waitlist — ${selectedCourse.title}`}
+                  {selectedCourse.isOpen ? `Register for ${selectedCourse.title}` : `Join Waitlist - ${selectedCourse.title}`}
                 </button>
               </div>
             </div>
@@ -666,7 +666,7 @@ export default function ServicesClient() {
               <p className="text-forest-600 text-sm font-semibold uppercase tracking-widest mb-3">For businesses</p>
               <h2 id="packages-heading" className="text-3xl md:text-4xl font-bold text-chocolate-700 mb-4">Web Development Services</h2>
               <p className="text-chocolate-500 max-w-xl mx-auto">
-                Need a website or web app built? Clean, modern, and performant — tailored to your requirements.
+                Need a website or web app built? Clean, modern, and performant - tailored to your requirements.
               </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-7">

@@ -391,7 +391,7 @@ export default function HomePageClient() {
                 <p className="text-forest-800 italic text-sm leading-relaxed">
                   &ldquo;But those firm in knowledge say, &lsquo;We believe in it. All [of it] is from our rabb.&rsquo;&rdquo;
                 </p>
-                <footer className="text-forest-600 text-xs mt-2">— Surah Aal-e-Imran (3:7)</footer>
+                <footer className="text-forest-600 text-xs mt-2">- Surah Aal-e-Imran (3:7)</footer>
               </blockquote>
             </div>
           </div>
@@ -415,7 +415,7 @@ export default function HomePageClient() {
                 <p className="text-forest-800 italic text-sm leading-relaxed">
                   &ldquo;My Lord! Open my heart, and make my task easy for me.&rdquo;
                 </p>
-                <footer className="text-forest-600 text-xs mt-2">— Surah Ta-Ha (20:25-26)</footer>
+                <footer className="text-forest-600 text-xs mt-2">- Surah Ta-Ha (20:25-26)</footer>
               </blockquote>
             </div>
             <div className="order-1 md:order-2 rounded-2xl overflow-hidden h-96 shadow-md relative">
@@ -563,8 +563,8 @@ export default function HomePageClient() {
                     {settings ? (
                       <button
                         onClick={() => settings.workshop_registration_open
-                          ? setModal({ courseKey: 'workshop', courseName: '"Are you safe?" Workshop', isWaitlist: false, freeSlotAvailable: false, fee: 0 })
-                          : setModal({ courseKey: 'workshop', courseName: '"Are you safe?" Workshop', isWaitlist: true, freeSlotAvailable: false, fee: 0 })
+                          ? setModal({ courseKey: 'workshop', courseName: '"Being your Favorite Friend" Workshop', isWaitlist: false, freeSlotAvailable: false, fee: 0 })
+                          : setModal({ courseKey: 'workshop', courseName: '"Being your Favorite Friend" Workshop', isWaitlist: true, freeSlotAvailable: false, fee: 0 })
                         }
                         className={`w-full font-semibold py-3 rounded-xl transition text-sm text-white ${
                           settings.workshop_registration_open ? 'bg-forest-600 hover:bg-forest-700' : 'bg-chocolate-600 hover:bg-chocolate-700'

@@ -142,7 +142,7 @@ export default function AdminStudentsPage() {
                   <tr key={s.id} className="hover:bg-beige-100 transition">
                     <td className="px-6 py-4 font-medium text-chocolate-700">{s.full_name}</td>
                     <td className="px-6 py-4 text-chocolate-600">{s.email}</td>
-                    <td className="px-6 py-4 text-chocolate-600">{s.phone || '—'}</td>
+                    <td className="px-6 py-4 text-chocolate-600">{s.phone || '-'}</td>
                     <td className="px-6 py-4 text-chocolate-500">
                       {new Date(s.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
                     </td>

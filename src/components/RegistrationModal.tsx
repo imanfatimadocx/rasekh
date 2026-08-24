@@ -142,7 +142,7 @@ export default function RegistrationModal({
     form.name.trim() && form.email.trim() && form.whatsapp.trim() && (
       isWaitlist ||
       isWorkshop ||
-      // paid — beginner needs age + receipt, and under 16 needs ID
+      // paid - beginner needs age + receipt, and under 16 needs ID
       (form.can_afford === 'yes' && receiptFile && (
         isAdvanced || (form.age_group === 'above_16') || (form.age_group === 'under_16' && idFile)
       )) ||
@@ -163,8 +163,9 @@ export default function RegistrationModal({
         <div className={`px-6 py-5 border-b border-beige-200 flex items-start justify-between ${isWaitlist ? 'bg-amber-50' : 'bg-forest-50'}`}>
           <div>
             <h3 className="font-bold text-chocolate-700 text-base">
-              {isWaitlist ? `Join Waitlist — ${courseName}` : `Register for ${courseName}`}
+              {isWaitlist ? `Join Waitlist - ${courseName}` : `Register for ${courseName}`}
             </h3>
+            <p className="text-sm">Please ensure that Rasekh is a <span className="font-bold">Women Only</span> Platform. Registrations from men will be refunded.</p>
             {isWaitlist && <p className="text-xs text-amber-700 mt-0.5">Registration is closed. We&apos;ll notify you on WhatsApp when it opens.</p>}
             {!isWaitlist && !isWorkshop && freeSlotAvailable && <p className="text-xs text-forest-700 mt-0.5">Fee: ₨{fee.toLocaleString()} · Limited free slots available for those who qualify.</p>}
             {!isWaitlist && !isWorkshop && !freeSlotAvailable && <p className="text-xs text-chocolate-500 mt-0.5">Fee: ₨{fee.toLocaleString()} · Please have your payment receipt ready.</p>}
@@ -213,7 +214,7 @@ export default function RegistrationModal({
         ) : (
           <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
 
-            {/* ── Basic fields — all forms ── */}
+            {/* ── Basic fields - all forms ── */}
             <div>
               <label className="block text-sm font-medium text-chocolate-700 mb-1">Full Name <span className="text-red-500">*</span></label>
               <input required type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
@@ -278,7 +279,7 @@ export default function RegistrationModal({
                 {form.can_afford === 'yes' && (
                   <div className="bg-forest-50 border border-forest-200 rounded-xl p-4 space-y-4">
 
-                    {/* Age group — beginner only */}
+                    {/* Age group - beginner only */}
                     {isBeginner && (
                       <div>
                         <label className="block text-sm font-semibold text-forest-700 mb-2">
@@ -303,17 +304,24 @@ export default function RegistrationModal({
                       </div>
                     )}
 
-                    {/* Receipt — shown when age is selected (beginner) or immediately (advanced) */}
+                    {/* Receipt - shown when age is selected (beginner) or immediately (advanced) */}
                     {(isAdvanced || form.age_group) && (
                       <div>
                         <p className="text-sm font-semibold text-forest-700 mb-1">Payment Receipt <span className="text-red-500">*</span></p>
+                        <div className="grid">
+                          <p className="text-sm font-lg text-forest-700 mb-1">Bank Name: Nayapay </p>
+                        <p className="text-sm font-lg text-forest-700 mb-1">Account Title: Iman Fatima </p>
+                        <p className="text-sm font-lg text-forest-700 mb-1">Account no. 03334888192 </p>
+                        <p className="text-sm font-lg text-forest-700 mb-1">IBAN:
+                           PK50NAYA1234503334888192 </p>
+                        </div>
                         <p className="text-xs text-forest-600 mb-2">Send the payment to our account first, then upload the screenshot here.</p>
                         <FileUploadZone id="receipt-upload" file={receiptFile} onFile={setReceiptFile}
                           accept="image/*,application/pdf" label="Upload payment screenshot" hint="JPG, PNG, or PDF · Max 10 MB" />
                       </div>
                     )}
 
-                    {/* B-Form — beginner under 16 only */}
+                    {/* B-Form - beginner under 16 only */}
                     {isBeginner && form.age_group === 'under_16' && (
                       <div>
                         <p className="text-sm font-semibold text-forest-700 mb-1">B-Form / Smart Card <span className="text-red-500">*</span></p>
@@ -325,13 +333,13 @@ export default function RegistrationModal({
                   </div>
                 )}
 
-                {/* ── NO path — FOC slot ── */}
+                {/* ── NO path - FOC slot ── */}
                 {form.can_afford === 'no' && freeSlotAvailable && (
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-4">
                     <p className="text-sm font-semibold text-amber-800">Free Slot Application</p>
                     <p className="text-xs text-amber-700">We have limited free slots for students who genuinely cannot afford the fee. Please answer honestly.</p>
 
-                    {/* Age group for FOC — beginner only */}
+                    {/* Age group for FOC - beginner only */}
                     {isBeginner && (
                       <div>
                         <label className="block text-sm font-medium text-chocolate-700 mb-2">How old are you?</label>

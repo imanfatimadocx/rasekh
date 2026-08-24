@@ -1,5 +1,4 @@
 'use client'
-
 import { useEffect, useState } from 'react'
 import { useParams, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -11,10 +10,18 @@ interface LectureProgress {
   order_index: number
   recording_url: string | null
   pdf_url: string | null
-  quiz: { id: string; title: string } | null
-  assignment: { id: string; title: string } | null
+  quiz: { id: string; title: string; total_marks: number | null } | null
+  assignment: { id: string; title: string; total_marks: number | null } | null
   quizSubmission: { score: number; submitted_at: string } | null
   assignmentSubmission: { grade: number | null; feedback: string | null; submitted_at: string; content: string | null } | null
+}
+
+function scoreLabel(score: number, total: number | null | undefined): string {
+  return total ? `${score}/${total}` : `${score}`
+}
+
+function scoreRatio(score: number, total: number | null | undefined): number {
+  return total ? score / total : 1
 }
 
 export default function StudentProgressPage() {
@@ -56,18 +63,22 @@ export default function StudentProgressPage() {
       setPercent(perf?.overall_percent ?? 0)
       setCertUnlocked(perf?.certificate_unlocked ?? false)
 
-      // Get all lectures with their quiz/assignment and student submissions
+      // Get all lectures with quiz/assignment including total_marks
       const { data: lectureData } = await supabase
         .from('lectures')
-        .select('*, quizzes(*), assignments(*)')
+        .select('*, quizzes(id, title, total_marks), assignments(id, title, total_marks)')
         .eq('batch_id', enrollment.batch_id)
         .order('order_index')
 
       const lectureProgress: LectureProgress[] = await Promise.all(
-        (lectureData ?? []).map(async (l: any) => {
+        (lectureData ?? []).map(async (l: {
+          id: string; title: string; order_index: number
+          recording_url: string | null; pdf_url: string | null
+          quizzes: { id: string; title: string; total_marks: number | null }[]
+          assignments: { id: string; title: string; total_marks: number | null }[]
+        }) => {
           const quiz = l.quizzes?.[0] ?? null
           const assignment = l.assignments?.[0] ?? null
-
           let quizSubmission = null
           let assignmentSubmission = null
 
@@ -109,12 +120,12 @@ export default function StudentProgressPage() {
       setLoading(false)
     }
     fetchAll()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enrollmentId, studentId])
 
   if (loading) return <div className="py-16 text-center text-chocolate-500 text-sm">Loading progress...</div>
   if (!enrollmentId) return <div className="py-16 text-center text-red-500 text-sm">No enrollment specified.</div>
 
-  // Circle progress
   const radius = 40
   const circumference = 2 * Math.PI * radius
   const strokeDash = circumference - (percent / 100) * circumference
@@ -129,7 +140,7 @@ export default function StudentProgressPage() {
 
       {/* Score summary */}
       <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm flex items-center gap-8 flex-wrap">
-        <svg width="100" height="100" viewBox="0 0 100 100" className="flex-shrink-0">
+        <svg width="100" height="100" viewBox="0 0 100 100" className="shrink-0">
           <circle cx="50" cy="50" r={radius} fill="none" stroke="#e8ebdf" strokeWidth="10" />
           <circle cx="50" cy="50" r={radius} fill="none"
             stroke={percent >= 80 ? '#5a8c2b' : percent >= 50 ? '#f59e0b' : '#ef4444'}
@@ -146,7 +157,7 @@ export default function StudentProgressPage() {
         <div>
           <p className="text-2xl font-bold text-chocolate-700">{percent}% Overall</p>
           <p className="text-sm text-chocolate-500 mt-1">
-            {certUnlocked ? '🏆 Certificate unlocked' : `${100 - percent}% remaining for certificate`}
+            {certUnlocked ? 'Certificate unlocked!' : `${100 - percent}% remaining for certificate`}
           </p>
           <div className="flex gap-3 mt-3 text-sm">
             <span className="bg-forest-100 text-forest-700 px-3 py-1 rounded-full text-xs font-medium">
@@ -165,7 +176,6 @@ export default function StudentProgressPage() {
         <div className="space-y-4">
           {lectures.map(lecture => (
             <div key={lecture.id} className="bg-white rounded-2xl border border-beige-300 shadow-sm overflow-hidden">
-              {/* Lecture header */}
               <div className="px-6 py-4 bg-beige-100 border-b border-beige-200 flex items-center justify-between">
                 <p className="font-semibold text-chocolate-700">
                   {lecture.order_index}. {lecture.title}
@@ -173,11 +183,11 @@ export default function StudentProgressPage() {
                 <div className="flex gap-2">
                   {lecture.recording_url && (
                     <a href={lecture.recording_url} target="_blank" rel="noopener noreferrer"
-                      className="text-xs text-forest-600 hover:underline">🎬 Recording</a>
+                      className="text-xs text-forest-600 hover:underline"> Recording</a>
                   )}
                   {lecture.pdf_url && (
                     <a href={lecture.pdf_url} target="_blank" rel="noopener noreferrer"
-                      className="text-xs text-forest-600 hover:underline">📄 PDF</a>
+                      className="text-xs text-forest-600 hover:underline"> PDF</a>
                   )}
                 </div>
               </div>
@@ -187,16 +197,22 @@ export default function StudentProgressPage() {
                 {lecture.quiz && (
                   <div className="px-6 py-4 flex items-center justify-between">
                     <div>
-                      <p className="text-sm font-medium text-chocolate-700">📝 {lecture.quiz.title}</p>
-                      <p className="text-xs text-chocolate-400 mt-0.5">Quiz</p>
+                      <p className="text-sm font-medium text-chocolate-700"> {lecture.quiz.title}</p>
+                      <p className="text-xs text-chocolate-400 mt-0.5">Quiz
+                        {lecture.quiz.total_marks ? ` · ${lecture.quiz.total_marks} marks` : ''}
+                      </p>
                     </div>
                     {lecture.quizSubmission ? (
                       <div className="text-right">
                         <span className={`text-sm font-bold px-3 py-1 rounded-full ${
-                          lecture.quizSubmission.score >= 80 ? 'bg-forest-100 text-forest-700'
-                          : lecture.quizSubmission.score >= 50 ? 'bg-yellow-100 text-yellow-700'
-                          : 'bg-red-100 text-red-700'
-                        }`}>{lecture.quizSubmission.score}/100</span>
+                          scoreRatio(lecture.quizSubmission.score, lecture.quiz.total_marks) >= 0.8
+                            ? 'bg-forest-100 text-forest-700'
+                            : scoreRatio(lecture.quizSubmission.score, lecture.quiz.total_marks) >= 0.5
+                              ? 'bg-yellow-100 text-yellow-700'
+                              : 'bg-red-100 text-red-700'
+                        }`}>
+                          {scoreLabel(lecture.quizSubmission.score, lecture.quiz.total_marks)}
+                        </span>
                         <p className="text-xs text-chocolate-400 mt-1">
                           {new Date(lecture.quizSubmission.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
                         </p>
@@ -211,8 +227,10 @@ export default function StudentProgressPage() {
                 {lecture.assignment && (
                   <div className="px-6 py-4 flex items-start justify-between gap-4">
                     <div className="flex-1">
-                      <p className="text-sm font-medium text-chocolate-700">📋 {lecture.assignment.title}</p>
-                      <p className="text-xs text-chocolate-400 mt-0.5">Assignment</p>
+                      <p className="text-sm font-medium text-chocolate-700"> {lecture.assignment.title}</p>
+                      <p className="text-xs text-chocolate-400 mt-0.5">Assignment
+                        {lecture.assignment.total_marks ? ` · ${lecture.assignment.total_marks} marks` : ''}
+                      </p>
                       {lecture.assignmentSubmission?.content && (
                         <p className="text-xs text-chocolate-500 mt-2 line-clamp-2 bg-beige-100 rounded px-2 py-1">
                           {lecture.assignmentSubmission.content}
@@ -224,15 +242,19 @@ export default function StudentProgressPage() {
                         </p>
                       )}
                     </div>
-                    <div className="text-right flex-shrink-0">
+                    <div className="text-right shrink-0">
                       {lecture.assignmentSubmission ? (
                         <>
                           {lecture.assignmentSubmission.grade !== null && lecture.assignmentSubmission.grade !== undefined ? (
                             <span className={`text-sm font-bold px-3 py-1 rounded-full ${
-                              lecture.assignmentSubmission.grade >= 80 ? 'bg-forest-100 text-forest-700'
-                              : lecture.assignmentSubmission.grade >= 50 ? 'bg-yellow-100 text-yellow-700'
-                              : 'bg-red-100 text-red-700'
-                            }`}>{lecture.assignmentSubmission.grade}/100</span>
+                              scoreRatio(lecture.assignmentSubmission.grade, lecture.assignment.total_marks) >= 0.8
+                                ? 'bg-forest-100 text-forest-700'
+                                : scoreRatio(lecture.assignmentSubmission.grade, lecture.assignment.total_marks) >= 0.5
+                                  ? 'bg-yellow-100 text-yellow-700'
+                                  : 'bg-red-100 text-red-700'
+                            }`}>
+                              {scoreLabel(lecture.assignmentSubmission.grade, lecture.assignment.total_marks)}
+                            </span>
                           ) : (
                             <span className="text-xs bg-yellow-100 text-yellow-700 px-3 py-1 rounded-full">Submitted, not graded</span>
                           )}
@@ -250,7 +272,6 @@ export default function StudentProgressPage() {
                   </div>
                 )}
 
-                {/* No quiz or assignment */}
                 {!lecture.quiz && !lecture.assignment && (
                   <div className="px-6 py-3 text-xs text-chocolate-400">No quiz or assignment for this lecture.</div>
                 )}

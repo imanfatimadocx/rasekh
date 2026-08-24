@@ -7,10 +7,10 @@ export const metadata: Metadata = {
   keywords: ['women in tech Pakistan', 'cybersecurity course Pakistan', 'web development course Pakistan', 'girls coding Pakistan', 'Rasekh'],
   openGraph: {
     title: 'Rasekh - Crack the Code, Break the Bias',
-    description: 'Women-only tech education. Web Dev, Cyber Security & Programming courses for Pakistani girls — from zero to confident practitioner.',
+    description: 'Women-only tech education. Web Dev, Cyber Security & Programming courses for Pakistani girls - from zero to confident practitioner.',
     url: 'https://rasekh.pk',
     siteName: 'Rasekh',
-    images: [{ url: '/images/og-image.jpg', width: 1200, height: 630, alt: 'Rasekh — Women-only tech education' }],
+    images: [{ url: '/images/og-image.jpg', width: 1200, height: 630, alt: 'Rasekh - Women-only tech education' }],
     locale: 'en_PK',
     type: 'website',
   },

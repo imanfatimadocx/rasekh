@@ -66,7 +66,7 @@ export default function QuizSubmissionsPage() {
         {[
           { label: 'Submissions', value: submissions.length },
           { label: `Passed (≥${totalMarks * 0.5})`, value: passed },
-          { label: 'Avg Score', value: avgScore !== null ? `${avgScore}/${totalMarks}` : '—' },
+          { label: 'Avg Score', value: avgScore !== null ? `${avgScore}/${totalMarks}` : '-' },
         ].map(s => (
           <div key={s.label} className="bg-white rounded-xl border border-beige-300 p-4 text-center">
             <p className="text-2xl font-bold text-chocolate-700">{s.value}</p>

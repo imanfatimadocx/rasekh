@@ -128,7 +128,7 @@ function AdvancedCourseSection({ title, prefix, settings, onChange }: {
       <div className="flex items-center justify-between">
         <div>
           <h3 className="font-semibold text-chocolate-700">{title}</h3>
-          <p className="text-xs text-chocolate-400 mt-0.5">Advanced — single flat fee</p>
+          <p className="text-xs text-chocolate-400 mt-0.5">Advanced - single flat fee</p>
         </div>
         <div className="flex gap-2">
           {freeSlots && <span className="text-xs font-semibold px-2 py-1 rounded-full bg-amber-100 text-amber-700">Free slots on</span>}
@@ -268,7 +268,7 @@ export default function SiteSettingsPage() {
       {/* Beginner courses */}
       <p className="text-xs font-semibold text-chocolate-500 uppercase tracking-wide">Beginner Courses</p>
       <BeginnerCourseSection title="Web Development" prefix="wd" settings={settings} onChange={update} />
-      <BeginnerCourseSection title="Programming — Intro to AI" prefix="prog" settings={settings} onChange={update} />
+      <BeginnerCourseSection title="Programming - Intro to AI" prefix="prog" settings={settings} onChange={update} />
       <BeginnerCourseSection title="Cyber Security" prefix="cyber" settings={settings} onChange={update} />
 
       {/* Advanced courses */}

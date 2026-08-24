@@ -226,7 +226,7 @@ export default function BatchDetailPage() {
             <form onSubmit={addLecture} className="bg-white rounded-xl border border-beige-300 p-5 space-y-4">
               <div>
                 <h4 className="font-semibold text-chocolate-700 mb-1">New Lecture</h4>
-                <p className="text-xs text-chocolate-400">Give it a title — you can add the recording, PDF, quiz, and assignment from the Manage page after saving.</p>
+                <p className="text-xs text-chocolate-400">Give it a title - you can add the recording, PDF, quiz, and assignment from the Manage page after saving.</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-chocolate-700 mb-1">Lecture Title <span className="text-red-500">*</span></label>

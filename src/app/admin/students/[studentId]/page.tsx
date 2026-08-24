@@ -1,5 +1,4 @@
 'use client'
-
 import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
@@ -10,13 +9,19 @@ interface EnrollmentFull extends Enrollment {
   batch: Batch & { course: Course }
   performance: Performance[]
 }
-
 interface QuizSubFull extends QuizSubmission {
-  quiz: { title: string; lecture: { title: string; batch_id: string } }
+  quiz: { title: string; total_marks: number | null; lecture: { title: string; batch_id: string } }
+}
+interface AssignSubFull extends AssignmentSubmission {
+  assignment: { title: string; total_marks: number | null; lecture: { title: string; batch_id: string } }
 }
 
-interface AssignSubFull extends AssignmentSubmission {
-  assignment: { title: string; lecture: { title: string; batch_id: string } }
+function scoreLabel(score: number, total: number | null | undefined): string {
+  return total ? `${score}/${total}` : `${score}`
+}
+
+function scoreRatio(score: number, total: number | null | undefined): number {
+  return total ? score / total : 1
 }
 
 export default function StudentDetailPage() {
@@ -38,15 +43,14 @@ export default function StudentDetailPage() {
           .eq('student_id', studentId)
           .order('enrolled_at', { ascending: false }),
         supabase.from('quiz_submissions')
-          .select('*, quiz:quizzes(title, lecture:lectures(title, batch_id))')
+          .select('*, quiz:quizzes(title, total_marks, lecture:lectures(title, batch_id))')
           .eq('student_id', studentId)
           .order('submitted_at', { ascending: false }),
         supabase.from('assignment_submissions')
-          .select('*, assignment:assignments(title, lecture:lectures(title, batch_id))')
+          .select('*, assignment:assignments(title, total_marks, lecture:lectures(title, batch_id))')
           .eq('student_id', studentId)
           .order('submitted_at', { ascending: false }),
       ])
-
       setStudent(profileRes.data)
       setEnrollments((enrollRes.data ?? []) as EnrollmentFull[])
       setQuizSubs((quizRes.data ?? []) as QuizSubFull[])
@@ -54,21 +58,21 @@ export default function StudentDetailPage() {
       setLoading(false)
     }
     fetchAll()
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [studentId])
 
   if (loading) return <div className="py-16 text-center text-chocolate-500 text-sm">Loading student...</div>
   if (!student) return <div className="py-16 text-center text-red-500 text-sm">Student not found.</div>
 
-  const initials = student.full_name.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()
+  const initials = student.full_name.split(' ').map((w: string) => w[0]).slice(0, 2).join('').toUpperCase()
 
   return (
     <div className="space-y-8 max-w-5xl">
-      {/* Back */}
       <Link href="/admin/students" className="text-sm text-forest-600 hover:underline">← All Students</Link>
 
       {/* Student header */}
       <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm flex items-center gap-5">
-        <div className="w-16 h-16 bg-forest-600 rounded-2xl flex items-center justify-center flex-shrink-0">
+        <div className="w-16 h-16 bg-forest-600 rounded-2xl flex items-center justify-center shrink-0">
           <span className="text-white font-bold text-xl">{initials}</span>
         </div>
         <div className="flex-1">
@@ -97,7 +101,6 @@ export default function StudentDetailPage() {
                 : enrollment.performance
               const percent = perf?.overall_percent ?? 0
               const certUnlocked = perf?.certificate_unlocked ?? false
-
               return (
                 <div key={enrollment.id} className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm">
                   <div className="flex items-start justify-between flex-wrap gap-3 mb-4">
@@ -115,7 +118,7 @@ export default function StudentDetailPage() {
                     <div className="flex items-center gap-3">
                       {certUnlocked && (
                         <span className="bg-yellow-100 text-yellow-700 text-xs font-semibold px-3 py-1 rounded-full">
-                          🏆 Certified
+                           Certified
                         </span>
                       )}
                       <Link
@@ -125,8 +128,6 @@ export default function StudentDetailPage() {
                       </Link>
                     </div>
                   </div>
-
-                  {/* Progress bar */}
                   <div>
                     <div className="flex justify-between text-xs text-chocolate-500 mb-1">
                       <span>Overall Score</span>
@@ -165,22 +166,28 @@ export default function StudentDetailPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-beige-200">
-                {quizSubs.map(sub => (
-                  <tr key={sub.id} className="hover:bg-beige-50">
-                    <td className="px-6 py-4 font-medium text-chocolate-700">{sub.quiz?.title}</td>
-                    <td className="px-6 py-4 text-chocolate-500">{sub.quiz?.lecture?.title}</td>
-                    <td className="px-6 py-4">
-                      <span className={`text-xs font-bold px-2 py-1 rounded-full ${
-                        sub.score >= 80 ? 'bg-forest-100 text-forest-700'
-                        : sub.score >= 50 ? 'bg-yellow-100 text-yellow-700'
-                        : 'bg-red-100 text-red-700'
-                      }`}>{sub.score}/100</span>
-                    </td>
-                    <td className="px-6 py-4 text-chocolate-400 text-xs">
-                      {new Date(sub.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
-                    </td>
-                  </tr>
-                ))}
+                {quizSubs.map(sub => {
+                  const total = sub.quiz?.total_marks ?? null
+                  const ratio = scoreRatio(sub.score, total)
+                  return (
+                    <tr key={sub.id} className="hover:bg-beige-50">
+                      <td className="px-6 py-4 font-medium text-chocolate-700">{sub.quiz?.title}</td>
+                      <td className="px-6 py-4 text-chocolate-500">{sub.quiz?.lecture?.title}</td>
+                      <td className="px-6 py-4">
+                        <span className={`text-xs font-bold px-2 py-1 rounded-full ${
+                          ratio >= 0.8 ? 'bg-forest-100 text-forest-700'
+                          : ratio >= 0.5 ? 'bg-yellow-100 text-yellow-700'
+                          : 'bg-red-100 text-red-700'
+                        }`}>
+                          {scoreLabel(sub.score, total)}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 text-chocolate-400 text-xs">
+                        {new Date(sub.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
+                      </td>
+                    </tr>
+                  )
+                })}
               </tbody>
             </table>
           </div>
@@ -192,41 +199,48 @@ export default function StudentDetailPage() {
         <div>
           <h3 className="text-lg font-bold text-chocolate-700 mb-4">Assignment Submissions</h3>
           <div className="space-y-3">
-            {assignSubs.map(sub => (
-              <div key={sub.id} className="bg-white rounded-xl border border-beige-300 p-5 shadow-sm">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="font-semibold text-chocolate-700">{sub.assignment?.title}</p>
-                    <p className="text-xs text-chocolate-400 mt-0.5">{sub.assignment?.lecture?.title}</p>
-                    {sub.content && (
-                      <p className="text-sm text-chocolate-600 mt-2 line-clamp-2">{sub.content}</p>
-                    )}
-                    {sub.feedback && (
-                      <p className="text-xs text-forest-600 mt-1">Feedback: {sub.feedback}</p>
-                    )}
-                  </div>
-                  <div className="text-right flex-shrink-0">
-                    {sub.grade !== null && sub.grade !== undefined ? (
-                      <span className={`text-sm font-bold px-3 py-1 rounded-full ${
-                        sub.grade >= 80 ? 'bg-forest-100 text-forest-700'
-                        : sub.grade >= 50 ? 'bg-yellow-100 text-yellow-700'
-                        : 'bg-red-100 text-red-700'
-                      }`}>{sub.grade}/100</span>
-                    ) : (
-                      <span className="text-xs text-chocolate-400 bg-beige-200 px-3 py-1 rounded-full">Not graded</span>
-                    )}
-                    <p className="text-xs text-chocolate-400 mt-1">
-                      {new Date(sub.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
-                    </p>
-                    <Link
-                      href={`/admin/assignments/${sub.assignment_id}`}
-                      className="text-xs text-forest-600 hover:underline mt-1 block">
-                      Grade →
-                    </Link>
+            {assignSubs.map(sub => {
+              const total = sub.assignment?.total_marks ?? null
+              const grade = sub.grade ?? 0
+              const ratio = scoreRatio(grade, total)
+              return (
+                <div key={sub.id} className="bg-white rounded-xl border border-beige-300 p-5 shadow-sm">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="font-semibold text-chocolate-700">{sub.assignment?.title}</p>
+                      <p className="text-xs text-chocolate-400 mt-0.5">{sub.assignment?.lecture?.title}</p>
+                      {sub.content && (
+                        <p className="text-sm text-chocolate-600 mt-2 line-clamp-2">{sub.content}</p>
+                      )}
+                      {sub.feedback && (
+                        <p className="text-xs text-forest-600 mt-1">Feedback: {sub.feedback}</p>
+                      )}
+                    </div>
+                    <div className="text-right shrink-0">
+                      {sub.grade !== null && sub.grade !== undefined ? (
+                        <span className={`text-sm font-bold px-3 py-1 rounded-full ${
+                          ratio >= 0.8 ? 'bg-forest-100 text-forest-700'
+                          : ratio >= 0.5 ? 'bg-yellow-100 text-yellow-700'
+                          : 'bg-red-100 text-red-700'
+                        }`}>
+                          {scoreLabel(grade, total)}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-chocolate-400 bg-beige-200 px-3 py-1 rounded-full">Not graded</span>
+                      )}
+                      <p className="text-xs text-chocolate-400 mt-1">
+                        {new Date(sub.submitted_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}
+                      </p>
+                      <Link
+                        href={`/admin/assignments/${sub.assignment_id}`}
+                        className="text-xs text-forest-600 hover:underline mt-1 block">
+                        Grade →
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         </div>
       )}

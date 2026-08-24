@@ -95,7 +95,7 @@ export default function AssignmentSubmissionsPage() {
         {[
           { label: 'Submissions', value: submissions.length },
           { label: 'Graded', value: graded.length },
-          { label: 'Avg Grade', value: avgGrade !== null ? `${avgGrade}/${totalMarks}` : '—' },
+          { label: 'Avg Grade', value: avgGrade !== null ? `${avgGrade}/${totalMarks}` : '-' },
         ].map(s => (
           <div key={s.label} className="bg-white rounded-xl border border-beige-300 p-4 text-center">
             <p className="text-2xl font-bold text-chocolate-700">{s.value}</p>

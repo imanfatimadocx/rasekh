@@ -266,7 +266,7 @@ export default function PortfolioPage() {
         <div className="max-w-3xl mx-auto text-center">
           <h2 className="text-3xl md:text-4xl font-bold mb-4">Want to Be Part of the Story?</h2>
           <p className="text-beige-200 text-lg mb-8 leading-relaxed">
-            Whether you&apos;re here to learn or to get something built — there&apos;s a place for you at Rasekh.
+            Whether you&apos;re here to learn or to get something built - there&apos;s a place for you at Rasekh.
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-4">
             <Link href="/#courses"
