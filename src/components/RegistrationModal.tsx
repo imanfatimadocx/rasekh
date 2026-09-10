@@ -156,91 +156,182 @@ export default function RegistrationModal({
     : `₨${fee.toLocaleString()}`
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm" onClick={onClose}>
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
-        <div className={`px-6 py-5 border-b border-beige-200 flex items-start justify-between ${isWaitlist ? 'bg-amber-50' : 'bg-forest-50'}`}>
+        <div
+          className={`px-6 py-5 border-b border-beige-200 flex items-start justify-between ${isWaitlist ? "bg-amber-50" : "bg-forest-50"}`}
+        >
           <div>
             <h3 className="font-bold text-chocolate-700 text-base">
-              {isWaitlist ? `Join Waitlist - ${courseName}` : `Register for ${courseName}`}
+              {isWaitlist
+                ? `Join Waitlist - ${courseName}`
+                : `Register for ${courseName}`}
             </h3>
-            <p className="text-sm">Please ensure that Rasekh is a <span className="font-bold">Women Only</span> Platform. Registrations from men will be refunded.</p>
-            {isWaitlist && <p className="text-xs text-amber-700 mt-0.5">Registration is closed. We&apos;ll notify you on WhatsApp when it opens.</p>}
-            {!isWaitlist && !isWorkshop && freeSlotAvailable && <p className="text-xs text-forest-700 mt-0.5">Fee: ₨{fee.toLocaleString()} · Limited free slots available for those who qualify.</p>}
-            {!isWaitlist && !isWorkshop && !freeSlotAvailable && <p className="text-xs text-chocolate-500 mt-0.5">Fee: ₨{fee.toLocaleString()} · Please have your payment receipt ready.</p>}
-            {isWorkshop && <p className="text-xs text-forest-700 mt-0.5">Free · You&apos;ll receive a WhatsApp group link after registration.</p>}
+            <p className="text-sm">
+              Please ensure that Rasekh is a{" "}
+              <span className="font-bold">Women Only</span> Platform.
+              Registrations from men will be refunded.
+            </p>
+            {isWaitlist && (
+              <p className="text-xs text-amber-700 mt-0.5">
+                Registration is closed. We&apos;ll notify you on WhatsApp when
+                it opens.
+              </p>
+            )}
+            {!isWaitlist && !isWorkshop && freeSlotAvailable && (
+              <p className="text-xs text-forest-700 mt-0.5">
+                Fee: ₨{fee.toLocaleString()} · Limited free slots available for
+                those who qualify.
+              </p>
+            )}
+            {!isWaitlist && !isWorkshop && !freeSlotAvailable && (
+              <p className="text-xs text-chocolate-500 mt-0.5">
+                Fee: ₨{fee.toLocaleString()} · Please have your payment receipt
+                ready.
+              </p>
+            )}
+            {isWorkshop && (
+              <p className="text-xs text-forest-700 mt-0.5">
+                Free · You&apos;ll receive a WhatsApp group link after
+                registration.
+              </p>
+            )}
           </div>
-          <button onClick={onClose} className="text-chocolate-400 hover:text-chocolate-700 text-xl leading-none ml-4 shrink-0">✕</button>
+          <button
+            onClick={onClose}
+            className="text-chocolate-400 hover:text-chocolate-700 text-xl leading-none ml-4 shrink-0"
+          >
+            ✕
+          </button>
         </div>
 
         {/* Success */}
-        {status === 'success' ? (
+        {status === "success" ? (
           <div className="px-6 py-12 text-center">
             <div className="w-16 h-16 bg-forest-100 rounded-full flex items-center justify-center mx-auto mb-4">
-              <svg className="h-8 w-8 text-forest-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              <svg
+                className="h-8 w-8 text-forest-600"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth={2}
+                  d="M5 13l4 4L19 7"
+                />
               </svg>
             </div>
             <p className="text-forest-700 font-bold text-lg">
-              {isWaitlist ? "You're on the waitlist!" : isWorkshop ? "You're registered!" : 'Registration received!'}
+              {isWaitlist
+                ? "You're on the waitlist!"
+                : isWorkshop
+                  ? "You're registered!"
+                  : "Registration received!"}
             </p>
             {isWorkshop ? (
               workshopLink ? (
                 <div className="mt-3 space-y-3">
-                  <p className="text-sm text-chocolate-600">Join the WhatsApp group for this session:</p>
+                  <p className="text-sm text-chocolate-600">
+                    Join the WhatsApp group for this session:
+                  </p>
                   <a
                     href={workshopLink}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 bg-forest-600 hover:bg-forest-700 text-white font-semibold px-6 py-2.5 rounded-xl transition text-sm">
+                    className="inline-flex items-center gap-2 bg-forest-600 hover:bg-forest-700 text-white font-semibold px-6 py-2.5 rounded-xl transition text-sm"
+                  >
                     Join WhatsApp Group →
                   </a>
                 </div>
               ) : (
-                <p className="text-sm text-chocolate-500 mt-2">We will send you the WhatsApp group link before the session. Jazakillah!</p>
+                <p className="text-sm text-chocolate-500 mt-2">
+                  We will send you the WhatsApp group link before the session.
+                  Jazakillah!
+                </p>
               )
             ) : (
               <p className="text-sm text-chocolate-500 mt-2 leading-relaxed">
                 {isWaitlist
                   ? "We'll message you on WhatsApp when registration opens. Jazakillah!"
-                  : form.can_afford === 'yes'
+                  : form.can_afford === "yes"
                     ? "We'll verify your payment and confirm your seat via WhatsApp. Jazakillah!"
                     : "We'll review your application and get back to you via WhatsApp. Jazakillah!"}
               </p>
             )}
-            <button onClick={onClose} className="mt-6 text-sm text-forest-600 hover:underline">Close</button>
+            <button
+              onClick={onClose}
+              className="mt-6 text-sm text-forest-600 hover:underline"
+            >
+              Close
+            </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="px-6 py-5 space-y-4">
-
             {/* ── Basic fields - all forms ── */}
             <div>
-              <label className="block text-sm font-medium text-chocolate-700 mb-1">Full Name <span className="text-red-500">*</span></label>
-              <input required type="text" value={form.name} onChange={e => setForm({ ...form, name: e.target.value })}
+              <label className="block text-sm font-medium text-chocolate-700 mb-1">
+                Full Name <span className="text-red-500">*</span>
+              </label>
+              <input
+                required
+                type="text"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
-                placeholder="Fatima Ahmed" />
+                placeholder="Fatima Ahmed"
+              />
             </div>
             <div>
-              <label className="block text-sm font-medium text-chocolate-700 mb-1">Email <span className="text-red-500">*</span></label>
-              <input required type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })}
+              <label className="block text-sm font-medium text-chocolate-700 mb-1">
+                Email <span className="text-red-500">*</span>
+              </label>
+              <input
+                required
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
-                placeholder="fatima@example.com" />
+                placeholder="fatima@example.com"
+              />
             </div>
             <div>
-              <label className="block text-sm font-medium text-chocolate-700 mb-1">WhatsApp Number <span className="text-red-500">*</span></label>
-              <input required type="tel" value={form.whatsapp} onChange={e => setForm({ ...form, whatsapp: e.target.value })}
+              <label className="block text-sm font-medium text-chocolate-700 mb-1">
+                WhatsApp Number <span className="text-red-500">*</span>
+              </label>
+              <input
+                required
+                type="tel"
+                value={form.whatsapp}
+                onChange={(e) => setForm({ ...form, whatsapp: e.target.value })}
                 className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
-                placeholder="03XX XXXXXXX" />
+                placeholder="03XX XXXXXXX"
+              />
             </div>
 
             {/* ── WORKSHOP: message only, then done ── */}
             {isWorkshop && (
               <div>
-                <label className="block text-sm font-medium text-chocolate-700 mb-1">Message (optional)</label>
-                <textarea rows={3} value={form.message} onChange={e => setForm({ ...form, message: e.target.value })}
+                <label className="block text-sm font-medium text-chocolate-700 mb-1">
+                  Message (optional)
+                </label>
+                <textarea
+                  rows={3}
+                  value={form.message}
+                  onChange={(e) =>
+                    setForm({ ...form, message: e.target.value })
+                  }
                   className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100 resize-none"
-                  placeholder="Any questions before the session?" />
+                  placeholder="Any questions before the session?"
+                />
               </div>
             )}
 
@@ -252,54 +343,99 @@ export default function RegistrationModal({
                 {/* Can you afford? */}
                 <div>
                   <label className="block text-sm font-medium text-chocolate-700 mb-2">
-                    Can you afford the course fee of ₨{fee.toLocaleString()}? <span className="text-red-500">*</span>
+                    Can you afford the course fee of ₨{fee.toLocaleString()}?{" "}
+                    <span className="text-red-500">*</span>
                   </label>
                   <div className="flex gap-3">
-                    {(['yes', 'no'] as const).map(opt => {
-                      if (opt === 'no' && !freeSlotAvailable) return null
+                    {(["yes", "no"] as const).map((opt) => {
+                      if (opt === "no" && !freeSlotAvailable) return null;
                       return (
-                        <label key={opt}
+                        <label
+                          key={opt}
                           className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border cursor-pointer transition flex-1 justify-center ${
                             form.can_afford === opt
-                              ? opt === 'yes' ? 'border-forest-500 bg-forest-50' : 'border-amber-400 bg-amber-50'
-                              : 'border-beige-300 hover:border-beige-400'
-                          }`}>
-                          <input type="radio" name="can_afford" value={opt} checked={form.can_afford === opt}
-                            onChange={() => setForm({ ...form, can_afford: opt, age_group: '', affordable_amount: '', free_slot_reason: '', foc_age_group: '' })}
-                            className="accent-forest-600" />
-                          <span className="text-sm font-medium text-chocolate-700">{opt === 'yes' ? 'Yes, I can' : 'No, I cannot'}</span>
+                              ? opt === "yes"
+                                ? "border-forest-500 bg-forest-50"
+                                : "border-amber-400 bg-amber-50"
+                              : "border-beige-300 hover:border-beige-400"
+                          }`}
+                        >
+                          <input
+                            type="radio"
+                            name="can_afford"
+                            value={opt}
+                            checked={form.can_afford === opt}
+                            onChange={() =>
+                              setForm({
+                                ...form,
+                                can_afford: opt,
+                                age_group: "",
+                                affordable_amount: "",
+                                free_slot_reason: "",
+                                foc_age_group: "",
+                              })
+                            }
+                            className="accent-forest-600"
+                          />
+                          <span className="text-sm font-medium text-chocolate-700">
+                            {opt === "yes" ? "Yes, I can" : "No, I cannot"}
+                          </span>
                         </label>
-                      )
+                      );
                     })}
                   </div>
-                  {!freeSlotAvailable && <p className="text-xs text-chocolate-400 mt-1.5">Free slots are not available for this batch.</p>}
+                  {!freeSlotAvailable && (
+                    <p className="text-xs text-chocolate-400 mt-1.5">
+                      Free slots are not available for this batch.
+                    </p>
+                  )}
                 </div>
 
                 {/* ── YES path ── */}
-                {form.can_afford === 'yes' && (
+                {form.can_afford === "yes" && (
                   <div className="bg-forest-50 border border-forest-200 rounded-xl p-4 space-y-4">
-
                     {/* Age group - beginner only */}
                     {isBeginner && (
                       <div>
                         <label className="block text-sm font-semibold text-forest-700 mb-2">
-                          How old are you? <span className="text-red-500">*</span>
+                          How old are you?{" "}
+                          <span className="text-red-500">*</span>
                         </label>
                         <div className="flex gap-3">
-                          {([{ val: 'above_16', label: 'Older than 16' }, { val: 'under_16', label: '16 or younger' }] as const).map(opt => (
-                            <label key={opt.val}
+                          {(
+                            [
+                              { val: "above_16", label: "Older than 16" },
+                              { val: "under_16", label: "16 or younger" },
+                            ] as const
+                          ).map((opt) => (
+                            <label
+                              key={opt.val}
                               className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border cursor-pointer transition flex-1 justify-center ${
-                                form.age_group === opt.val ? 'border-forest-500 bg-forest-100' : 'border-forest-200 bg-white hover:border-forest-400'
-                              }`}>
-                              <input type="radio" name="age_group" value={opt.val} checked={form.age_group === opt.val}
-                                onChange={() => setForm({ ...form, age_group: opt.val, })}
-                                className="accent-forest-600" />
-                              <span className="text-sm font-medium text-forest-800">{opt.label}</span>
+                                form.age_group === opt.val
+                                  ? "border-forest-500 bg-forest-100"
+                                  : "border-forest-200 bg-white hover:border-forest-400"
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name="age_group"
+                                value={opt.val}
+                                checked={form.age_group === opt.val}
+                                onChange={() =>
+                                  setForm({ ...form, age_group: opt.val })
+                                }
+                                className="accent-forest-600"
+                              />
+                              <span className="text-sm font-medium text-forest-800">
+                                {opt.label}
+                              </span>
                             </label>
                           ))}
                         </div>
                         {form.age_group && (
-                          <p className="text-xs text-forest-600 mt-1.5">Your fee: <strong>{feeLabel}</strong></p>
+                          <p className="text-xs text-forest-600 mt-1.5">
+                            Your fee: <strong>{feeLabel}</strong>
+                          </p>
                         )}
                       </div>
                     )}
@@ -307,52 +443,108 @@ export default function RegistrationModal({
                     {/* Receipt - shown when age is selected (beginner) or immediately (advanced) */}
                     {(isAdvanced || form.age_group) && (
                       <div>
-                        <p className="text-sm font-semibold text-forest-700 mb-1">Payment Receipt <span className="text-red-500">*</span></p>
+                        <p className="text-sm font-semibold text-forest-700 mb-1">
+                          Payment Receipt{" "}
+                          <span className="text-red-500">*</span>
+                        </p>
                         <div className="grid">
-                          <p className="text-sm font-lg text-forest-700 mb-1">Bank Name: Nayapay </p>
-                        <p className="text-sm font-lg text-forest-700 mb-1">Account Title: Iman Fatima </p>
-                        <p className="text-sm font-lg text-forest-700 mb-1">Account no. 03334888192 </p>
-                        <p className="text-sm font-lg text-forest-700 mb-1">IBAN:
-                           PK50NAYA1234503334888192 </p>
+                          <p className="text-sm font-lg text-forest-700 mb-1">
+                            Bank Name: Askari Bank ltd{" "}
+                          </p>
+                          <p className="text-sm font-lg text-forest-700 mb-1">
+                            Account Title: Rasekh{" "}
+                          </p>
+                          <p className="text-sm font-lg text-forest-700 mb-1">
+                            Account no. 00081202000166{" "}
+                          </p>
+                          <p className="text-sm font-lg text-forest-700 mb-1">
+                            IBAN: PK75ASCM0008120200010166{" "}
+                          </p>
                         </div>
-                        <p className="text-xs text-forest-600 mb-2">Send the payment to our account first, then upload the screenshot here.</p>
-                        <FileUploadZone id="receipt-upload" file={receiptFile} onFile={setReceiptFile}
-                          accept="image/*,application/pdf" label="Upload payment screenshot" hint="JPG, PNG, or PDF · Max 10 MB" />
+                        <p className="text-xs text-forest-600 mb-2">
+                          Send the payment to our account first, then upload the
+                          screenshot here.
+                        </p>
+                        <FileUploadZone
+                          id="receipt-upload"
+                          file={receiptFile}
+                          onFile={setReceiptFile}
+                          accept="image/*,application/pdf"
+                          label="Upload payment screenshot"
+                          hint="JPG, PNG, or PDF · Max 10 MB"
+                        />
                       </div>
                     )}
 
                     {/* B-Form - beginner under 16 only */}
-                    {isBeginner && form.age_group === 'under_16' && (
+                    {isBeginner && form.age_group === "under_16" && (
                       <div>
-                        <p className="text-sm font-semibold text-forest-700 mb-1">B-Form / Smart Card <span className="text-red-500">*</span></p>
-                        <p className="text-xs text-forest-600 mb-2">Upload your B-Form or Smart Card to confirm your age and receive the discounted rate.</p>
-                        <FileUploadZone id="id-upload" file={idFile} onFile={setIdFile}
-                          accept="image/*,application/pdf" label="Upload B-Form or Smart Card" hint="JPG, PNG, or PDF · Max 10 MB" />
+                        <p className="text-sm font-semibold text-forest-700 mb-1">
+                          B-Form / Smart Card{" "}
+                          <span className="text-red-500">*</span>
+                        </p>
+                        <p className="text-xs text-forest-600 mb-2">
+                          Upload your B-Form or Smart Card to confirm your age
+                          and receive the discounted rate.
+                        </p>
+                        <FileUploadZone
+                          id="id-upload"
+                          file={idFile}
+                          onFile={setIdFile}
+                          accept="image/*,application/pdf"
+                          label="Upload B-Form or Smart Card"
+                          hint="JPG, PNG, or PDF · Max 10 MB"
+                        />
                       </div>
                     )}
                   </div>
                 )}
 
                 {/* ── NO path - FOC slot ── */}
-                {form.can_afford === 'no' && freeSlotAvailable && (
+                {form.can_afford === "no" && freeSlotAvailable && (
                   <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-4">
-                    <p className="text-sm font-semibold text-amber-800">Free Slot Application</p>
-                    <p className="text-xs text-amber-700">We have limited free slots for students who genuinely cannot afford the fee. Please answer honestly.</p>
+                    <p className="text-sm font-semibold text-amber-800">
+                      Free Slot Application
+                    </p>
+                    <p className="text-xs text-amber-700">
+                      We have limited free slots for students who genuinely
+                      cannot afford the fee. Please answer honestly.
+                    </p>
 
                     {/* Age group for FOC - beginner only */}
                     {isBeginner && (
                       <div>
-                        <label className="block text-sm font-medium text-chocolate-700 mb-2">How old are you?</label>
+                        <label className="block text-sm font-medium text-chocolate-700 mb-2">
+                          How old are you?
+                        </label>
                         <div className="flex gap-3">
-                          {([{ val: 'above_16', label: 'Older than 16' }, { val: 'under_16', label: '16 or younger' }] as const).map(opt => (
-                            <label key={opt.val}
+                          {(
+                            [
+                              { val: "above_16", label: "Older than 16" },
+                              { val: "under_16", label: "16 or younger" },
+                            ] as const
+                          ).map((opt) => (
+                            <label
+                              key={opt.val}
                               className={`flex items-center gap-2 px-4 py-2 rounded-lg border cursor-pointer transition flex-1 justify-center text-sm ${
-                                form.foc_age_group === opt.val ? 'border-amber-500 bg-amber-100' : 'border-amber-200 bg-white hover:border-amber-400'
-                              }`}>
-                              <input type="radio" name="foc_age_group" value={opt.val} checked={form.foc_age_group === opt.val}
-                                onChange={() => setForm({ ...form, foc_age_group: opt.val })}
-                                className="accent-amber-600" />
-                              <span className="font-medium text-chocolate-700">{opt.label}</span>
+                                form.foc_age_group === opt.val
+                                  ? "border-amber-500 bg-amber-100"
+                                  : "border-amber-200 bg-white hover:border-amber-400"
+                              }`}
+                            >
+                              <input
+                                type="radio"
+                                name="foc_age_group"
+                                value={opt.val}
+                                checked={form.foc_age_group === opt.val}
+                                onChange={() =>
+                                  setForm({ ...form, foc_age_group: opt.val })
+                                }
+                                className="accent-amber-600"
+                              />
+                              <span className="font-medium text-chocolate-700">
+                                {opt.label}
+                              </span>
                             </label>
                           ))}
                         </div>
@@ -360,42 +552,76 @@ export default function RegistrationModal({
                     )}
 
                     <div>
-                      <label className="block text-sm font-medium text-chocolate-700 mb-1">How much can you comfortably pay? <span className="text-red-500">*</span></label>
-                      <input type="text" required value={form.affordable_amount}
-                        onChange={e => setForm({ ...form, affordable_amount: e.target.value })}
+                      <label className="block text-sm font-medium text-chocolate-700 mb-1">
+                        How much can you comfortably pay?{" "}
+                        <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        value={form.affordable_amount}
+                        onChange={(e) =>
+                          setForm({
+                            ...form,
+                            affordable_amount: e.target.value,
+                          })
+                        }
                         className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-white"
-                        placeholder="e.g. ₨500 or nothing right now" />
+                        placeholder="e.g. ₨500 or nothing right now"
+                      />
                     </div>
                     <div>
-                      <label className="block text-sm font-medium text-chocolate-700 mb-1">Why do you deserve a free slot? <span className="text-red-500">*</span></label>
-                      <textarea required rows={4} value={form.free_slot_reason}
-                        onChange={e => setForm({ ...form, free_slot_reason: e.target.value })}
+                      <label className="block text-sm font-medium text-chocolate-700 mb-1">
+                        Why do you deserve a free slot?{" "}
+                        <span className="text-red-500">*</span>
+                      </label>
+                      <textarea
+                        required
+                        rows={4}
+                        value={form.free_slot_reason}
+                        onChange={(e) =>
+                          setForm({ ...form, free_slot_reason: e.target.value })
+                        }
                         className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-white resize-none"
-                        placeholder="Tell us about your situation and why you want to learn..." />
+                        placeholder="Tell us about your situation and why you want to learn..."
+                      />
                     </div>
                   </div>
                 )}
               </>
             )}
 
-            {status === 'error' && <p className="text-red-500 text-sm">{errorMsg}</p>}
+            {status === "error" && (
+              <p className="text-red-500 text-sm">{errorMsg}</p>
+            )}
 
-            <button type="submit"
-              disabled={status === 'loading' || (!isWaitlist && !isWorkshop && !canSubmit)}
+            <button
+              type="submit"
+              disabled={
+                status === "loading" ||
+                (!isWaitlist && !isWorkshop && !canSubmit)
+              }
               className={`w-full text-white font-medium py-3 rounded-xl transition disabled:opacity-50 ${
-                isWaitlist ? 'bg-amber-600 hover:bg-amber-700'
-                : form.can_afford === 'no' ? 'bg-amber-600 hover:bg-amber-700'
-                : 'bg-forest-600 hover:bg-forest-700'
-              }`}>
-              {status === 'loading' ? 'Submitting...'
-                : isWaitlist ? 'Join Waitlist'
-                : isWorkshop ? 'Register for Workshop'
-                : form.can_afford === 'no' ? 'Apply for Free Slot'
-                : 'Register Now'}
+                isWaitlist
+                  ? "bg-amber-600 hover:bg-amber-700"
+                  : form.can_afford === "no"
+                    ? "bg-amber-600 hover:bg-amber-700"
+                    : "bg-forest-600 hover:bg-forest-700"
+              }`}
+            >
+              {status === "loading"
+                ? "Submitting..."
+                : isWaitlist
+                  ? "Join Waitlist"
+                  : isWorkshop
+                    ? "Register for Workshop"
+                    : form.can_afford === "no"
+                      ? "Apply for Free Slot"
+                      : "Register Now"}
             </button>
           </form>
         )}
       </div>
     </div>
-  )
+  );
 }
