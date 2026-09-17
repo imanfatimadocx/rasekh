@@ -1,613 +1,1201 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
-import type {
-  Batch,
-  Course,
-  Profile,
-  Lecture,
-  Quiz,
-  Assignment,
-  Enrollment,
-} from "@/types";
+import type { Lecture, Quiz, QuizQuestion, Assignment } from "@/types";
 
-type Tab = "students" | "lectures" | "assignments";
+type Tab = "lecture" | "quiz" | "assignment";
+type QuizMode = "build" | "preview" | "results";
 
-interface EnrollmentWithStudent extends Enrollment {
-  student: Profile;
+// ── helpers ──────────────────────────────────────────────────────────────────
+
+function getDriveEmbedUrl(url: string): string | null {
+  if (!url) return null;
+  // Google Drive share link: https://drive.google.com/file/d/FILE_ID/view?...
+  const driveMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveMatch)
+    return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+  // YouTube: https://www.youtube.com/watch?v=ID  or https://youtu.be/ID
+  const ytMatch = url.match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+  if (ytMatch) return `https://www.youtube.com/embed/${ytMatch[1]}`;
+  return null;
 }
-interface LectureWithExtras extends Lecture {
-  quizzes: Quiz[];
-  assignments: Assignment[];
+
+function getDrivePdfEmbedUrl(url: string): string | null {
+  if (!url) return null;
+  const driveMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (driveMatch)
+    return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+  return url; // direct URL fallback
 }
 
-export default function BatchDetailPage() {
-  const { batchId } = useParams<{ batchId: string }>();
+// ── Main Component ────────────────────────────────────────────────────────────
+
+export default function LectureManagePage() {
+  const { batchId, lectureId } = useParams<{
+    batchId: string;
+    lectureId: string;
+  }>();
   const supabase = createClient();
 
-  const [batch, setBatch] = useState<(Batch & { course: Course }) | null>(null);
-  const [tab, setTab] = useState<Tab>("students");
-  const [enrollments, setEnrollments] = useState<EnrollmentWithStudent[]>([]);
-  const [lectures, setLectures] = useState<LectureWithExtras[]>([]);
-  const [allStudents, setAllStudents] = useState<Profile[]>([]);
+  const [tab, setTab] = useState<Tab>("lecture");
+  const [lecture, setLecture] = useState<Lecture | null>(null);
+  const [quiz, setQuiz] = useState<Quiz | null>(null);
+  const [assignment, setAssignment] = useState<Assignment | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Multi-select enrollment
-  const [showEnrollForm, setShowEnrollForm] = useState(false);
-  const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(
-    new Set(),
-  );
-  const [enrollSearch, setEnrollSearch] = useState("");
-  const [enrolling, setEnrolling] = useState(false);
+  // Lecture edit form
+  const [lectureForm, setLectureForm] = useState({
+    title: "",
+    recording_url: "",
+    pdf_url: "",
+  });
+  const [savingLecture, setSavingLecture] = useState(false);
+  const [lectureSaved, setLectureSaved] = useState(false);
+  const [showVideoPreview, setShowVideoPreview] = useState(false);
+  const [showPdfPreview, setShowPdfPreview] = useState(false);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [pdfUploadProgress, setPdfUploadProgress] = useState(0);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
 
-  // Lecture form
-  const [lectureTitle, setLectureTitle] = useState("");
-  const [showLectureForm, setShowLectureForm] = useState(false);
-  const [saving, setSaving] = useState(false);
+  // Quiz form
+  const [quizTitle, setQuizTitle] = useState("");
+  const [questions, setQuestions] = useState<QuizQuestion[]>([
+    { q: "", options: ["", "", "", ""], answer: 0 },
+  ]);
+  const [savingQuiz, setSavingQuiz] = useState(false);
+  const [quizSaved, setQuizSaved] = useState(false);
+  const [quizMode, setQuizMode] = useState<QuizMode>("build");
 
-  async function fetchAll() {
-    const [batchRes, enrollRes, lectureRes, studentsRes] = await Promise.all([
+  // Quiz solve state
+  const [studentAnswers, setStudentAnswers] = useState<(number | null)[]>([]);
+  const [quizSubmitted, setQuizSubmitted] = useState(false);
+  const [quizScore, setQuizScore] = useState(0);
+
+  // Assignment form
+  const [assignForm, setAssignForm] = useState({
+    title: "",
+    instructions: "",
+    due_date: "",
+  });
+  const [savingAssign, setSavingAssign] = useState(false);
+  const [assignSaved, setAssignSaved] = useState(false);
+
+  async function fetchData() {
+    const [lRes, qRes, aRes] = await Promise.all([
+      supabase.from("lectures").select("*").eq("id", lectureId).single(),
       supabase
-        .from("batches")
-        .select("*, course:courses(*)")
-        .eq("id", batchId)
-        .single(),
-      supabase
-        .from("enrollments")
-        .select("*, student:profiles(*)")
-        .eq("batch_id", batchId),
-      supabase
-        .from("lectures")
-        .select("*, quizzes(*), assignments(*)")
-        .eq("batch_id", batchId)
-        .order("order_index"),
-      supabase
-        .from("profiles")
+        .from("quizzes")
         .select("*")
-        .eq("role", "student")
-        .order("full_name"),
+        .eq("lecture_id", lectureId)
+        .maybeSingle(),
+      supabase
+        .from("assignments")
+        .select("*")
+        .eq("lecture_id", lectureId)
+        .maybeSingle(),
     ]);
-    setBatch(batchRes.data as Batch & { course: Course });
-    setEnrollments((enrollRes.data ?? []) as EnrollmentWithStudent[]);
-    setLectures((lectureRes.data ?? []) as LectureWithExtras[]);
-    setAllStudents(studentsRes.data ?? []);
+    const l = lRes.data;
+    setLecture(l);
+    if (l)
+      setLectureForm({
+        title: l.title,
+        recording_url: l.recording_url ?? "",
+        pdf_url: l.pdf_url ?? "",
+      });
+
+    const q = qRes.data;
+    setQuiz(q);
+    if (q) {
+      setQuizTitle(q.title);
+      setQuestions(q.questions);
+      setStudentAnswers(new Array(q.questions.length).fill(null));
+    }
+
+    const a = aRes.data;
+    setAssignment(a);
+    if (a)
+      setAssignForm({
+        title: a.title,
+        instructions: a.instructions ?? "",
+        due_date: a.due_date ? a.due_date.split("T")[0] : "",
+      });
+
     setLoading(false);
   }
 
   useEffect(() => {
-    fetchAll();
-  }, [batchId]);
+    fetchData();
+  }, [lectureId]);
 
-  // Students not yet in this batch
-  const unenrolledStudents = allStudents.filter(
-    (s) => !enrollments.some((e) => e.student_id === s.id),
-  );
-
-  const filteredUnenrolled = unenrolledStudents.filter(
-    (s) =>
-      s.full_name.toLowerCase().includes(enrollSearch.toLowerCase()) ||
-      s.email.toLowerCase().includes(enrollSearch.toLowerCase()),
-  );
-
-  function toggleStudent(id: string) {
-    setSelectedStudentIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-
-  function toggleAll() {
-    if (selectedStudentIds.size === filteredUnenrolled.length) {
-      setSelectedStudentIds(new Set());
-    } else {
-      setSelectedStudentIds(new Set(filteredUnenrolled.map((s) => s.id)));
+  // ── PDF Upload ──
+  async function handlePdfUpload(file: File) {
+    if (!file || file.type !== "application/pdf") {
+      alert("Please select a valid PDF file.");
+      return;
     }
+    if (file.size > 50 * 1024 * 1024) {
+      alert("PDF must be under 50 MB.");
+      return;
+    }
+    setUploadingPdf(true);
+    setPdfUploadProgress(10);
+
+    const fileName = `lectures/${lectureId}/notes-${Date.now()}.pdf`;
+    const { data, error } = await supabase.storage
+      .from("lecture-assets")
+      .upload(fileName, file, { upsert: true });
+
+    setPdfUploadProgress(80);
+
+    if (error) {
+      alert("Upload failed: " + error.message);
+      setUploadingPdf(false);
+      setPdfUploadProgress(0);
+      return;
+    }
+
+    const { data: urlData } = supabase.storage
+      .from("lecture-assets")
+      .getPublicUrl(fileName);
+
+    const publicUrl = urlData.publicUrl;
+    setLectureForm((prev) => ({ ...prev, pdf_url: publicUrl }));
+    setPdfUploadProgress(100);
+
+    // Auto-save PDF URL to DB
+    await supabase
+      .from("lectures")
+      .update({ pdf_url: publicUrl })
+      .eq("id", lectureId);
+
+    setTimeout(() => {
+      setUploadingPdf(false);
+      setPdfUploadProgress(0);
+    }, 800);
   }
 
-  async function enrollSelected() {
-    if (selectedStudentIds.size === 0) return;
-    setEnrolling(true);
+  // ── Lecture save ──
+  async function saveLecture(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingLecture(true);
+    await supabase
+      .from("lectures")
+      .update({
+        title: lectureForm.title,
+        recording_url: lectureForm.recording_url || null,
+        pdf_url: lectureForm.pdf_url || null,
+      })
+      .eq("id", lectureId);
+    setSavingLecture(false);
+    setLectureSaved(true);
+    setTimeout(() => setLectureSaved(false), 3000);
+    fetchData();
+  }
 
-    for (const studentId of selectedStudentIds) {
-      const { data: existing } = await supabase
-        .from("enrollments")
-        .select("id")
-        .eq("student_id", studentId)
-        .eq("batch_id", batchId)
-        .maybeSingle();
+  // ── Quiz helpers ──
+  function addQuestion() {
+    const newQ = { q: "", options: ["", "", "", ""], answer: 0 };
+    setQuestions((prev) => [...prev, newQ]);
+    setStudentAnswers((prev) => [...prev, null]);
+  }
+  function removeQuestion(i: number) {
+    setQuestions((prev) => prev.filter((_, idx) => idx !== i));
+    setStudentAnswers((prev) => prev.filter((_, idx) => idx !== i));
+  }
+  function updateQ(i: number, value: string) {
+    setQuestions((prev) =>
+      prev.map((q, idx) => (idx === i ? { ...q, q: value } : q)),
+    );
+  }
+  function updateOption(qi: number, oi: number, value: string) {
+    setQuestions((prev) =>
+      prev.map((q, idx) =>
+        idx === qi
+          ? {
+              ...q,
+              options: q.options.map((o, oidx) => (oidx === oi ? value : o)),
+            }
+          : q,
+      ),
+    );
+  }
+  function setAnswer(qi: number, oi: number) {
+    setQuestions((prev) =>
+      prev.map((q, idx) => (idx === qi ? { ...q, answer: oi } : q)),
+    );
+  }
 
-      if (!existing) {
-        const { data: enrollment } = await supabase
-          .from("enrollments")
-          .insert({ student_id: studentId, batch_id: batchId })
-          .select("id")
-          .single();
-        if (enrollment) {
-          await supabase
-            .from("performance")
-            .insert({ enrollment_id: enrollment.id });
-        }
+  async function saveQuiz(e: React.FormEvent) {
+    e.preventDefault();
+    if (!quizTitle.trim()) {
+      alert("Quiz title is required");
+      return;
+    }
+    for (const q of questions) {
+      if (!q.q.trim()) {
+        alert("All questions must have text");
+        return;
+      }
+      if (q.options.some((o) => !o.trim())) {
+        alert("All options must be filled in");
+        return;
       }
     }
-
-    setEnrolling(false);
-    setSelectedStudentIds(new Set());
-    setEnrollSearch("");
-    setShowEnrollForm(false);
-    fetchAll();
+    setSavingQuiz(true);
+    const payload = { lecture_id: lectureId, title: quizTitle, questions };
+    if (quiz) {
+      await supabase.from("quizzes").update(payload).eq("id", quiz.id);
+    } else {
+      await supabase.from("quizzes").insert(payload);
+    }
+    setSavingQuiz(false);
+    setQuizSaved(true);
+    setTimeout(() => setQuizSaved(false), 3000);
+    fetchData();
   }
 
-  async function addLecture(e: React.FormEvent) {
-    e.preventDefault();
-    if (!lectureTitle.trim()) return;
-    setSaving(true);
-    await supabase.from("lectures").insert({
-      batch_id: batchId,
-      title: lectureTitle.trim(),
-      recording_url: null,
-      pdf_url: null,
-      order_index: lectures.length + 1,
-    });
-    setSaving(false);
-    setLectureTitle("");
-    setShowLectureForm(false);
-    fetchAll();
-  }
-
-  async function removeEnrollment(enrollmentId: string) {
-    if (!confirm("Remove this student from the batch?")) return;
-    await supabase.from("enrollments").delete().eq("id", enrollmentId);
-    fetchAll();
-  }
-
-  async function deleteLecture(lectureId: string) {
-    if (!confirm("Delete this lecture and all its quizzes/assignments?"))
+  async function deleteQuiz() {
+    if (
+      !quiz ||
+      !confirm(
+        "Delete this quiz? All student submissions will also be deleted.",
+      )
+    )
       return;
-    await supabase.from("lectures").delete().eq("id", lectureId);
-    fetchAll();
+    await supabase.from("quizzes").delete().eq("id", quiz.id);
+    setQuiz(null);
+    setQuizTitle("");
+    setQuestions([{ q: "", options: ["", "", "", ""], answer: 0 }]);
+    setStudentAnswers([null]);
+    setQuizMode("build");
   }
+
+  // ── Quiz solve ──
+  function selectAnswer(qi: number, oi: number) {
+    if (quizSubmitted) return;
+    setStudentAnswers((prev) => prev.map((a, idx) => (idx === qi ? oi : a)));
+  }
+
+  function submitQuiz() {
+    if (studentAnswers.some((a) => a === null)) {
+      alert("Please answer all questions before submitting.");
+      return;
+    }
+    let correct = 0;
+    questions.forEach((q, i) => {
+      if (studentAnswers[i] === q.answer) correct++;
+    });
+    const score = Math.round((correct / questions.length) * 100);
+    setQuizScore(score);
+    setQuizSubmitted(true);
+    setQuizMode("results");
+  }
+
+  function retakeQuiz() {
+    setStudentAnswers(new Array(questions.length).fill(null));
+    setQuizSubmitted(false);
+    setQuizScore(0);
+    setQuizMode("preview");
+  }
+
+  // ── Assignment save ──
+  async function saveAssignment(e: React.FormEvent) {
+    e.preventDefault();
+    setSavingAssign(true);
+    const payload = {
+      lecture_id: lectureId,
+      title: assignForm.title,
+      instructions: assignForm.instructions || null,
+      due_date: assignForm.due_date || null,
+    };
+    if (assignment) {
+      await supabase
+        .from("assignments")
+        .update(payload)
+        .eq("id", assignment.id);
+    } else {
+      await supabase.from("assignments").insert(payload);
+    }
+    setSavingAssign(false);
+    setAssignSaved(true);
+    setTimeout(() => setAssignSaved(false), 3000);
+    fetchData();
+  }
+
+  async function deleteAssignment() {
+    if (
+      !assignment ||
+      !confirm(
+        "Delete this assignment? All student submissions will also be deleted.",
+      )
+    )
+      return;
+    await supabase.from("assignments").delete().eq("id", assignment.id);
+    setAssignment(null);
+    setAssignForm({ title: "", instructions: "", due_date: "" });
+  }
+
+  const videoEmbedUrl = getDriveEmbedUrl(lectureForm.recording_url);
+  const pdfEmbedUrl = getDrivePdfEmbedUrl(lectureForm.pdf_url);
 
   if (loading)
     return (
       <div className="py-16 text-center text-chocolate-500 text-sm">
-        Loading batch...
+        Loading...
       </div>
     );
-  if (!batch)
+  if (!lecture)
     return (
       <div className="py-16 text-center text-red-500 text-sm">
-        Batch not found.
+        Lecture not found.
       </div>
     );
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-3xl space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between">
-        <div>
-          <Link
-            href="/admin/batches"
-            className="text-sm text-forest-600 hover:underline"
-          >
-            ← All Batches
-          </Link>
-          <h2 className="text-2xl font-bold text-chocolate-700 mt-1">
-            {batch.name}
-          </h2>
-          <p className="text-sm text-chocolate-500">
-            {batch.course?.title} · {batch.course?.level}
-          </p>
-        </div>
-        <span
-          className={`px-3 py-1 rounded-full text-xs font-semibold ${batch.is_active ? "bg-forest-100 text-forest-700" : "bg-beige-300 text-chocolate-600"}`}
+      <div>
+        <Link
+          href={`/admin/batches/${batchId}`}
+          className="text-sm text-forest-600 hover:underline"
         >
-          {batch.is_active ? "Active" : "Inactive"}
-        </span>
+          ← Back to Batch
+        </Link>
+        <h2 className="text-2xl font-bold text-chocolate-700 mt-1">
+          Manage Lecture
+        </h2>
+        <p className="text-sm text-chocolate-500">
+          Lecture {lecture.order_index}: {lecture.title}
+        </p>
+      </div>
+
+      {/* Status badges */}
+      <div className="flex gap-2 flex-wrap">
+        {[
+          {
+            ok: !!lecture.recording_url,
+            yes: "✓ Recording added",
+            no: "○ No recording",
+          },
+          {
+            ok: !!lecture.pdf_url,
+            yes: "✓ PDF/Notes added",
+            no: "○ No PDF/Notes",
+          },
+          {
+            ok: !!quiz,
+            yes: `✓ Quiz: ${quiz?.questions.length} questions`,
+            no: "○ No quiz",
+          },
+          { ok: !!assignment, yes: "✓ Assignment set", no: "○ No assignment" },
+        ].map((b, i) => (
+          <span
+            key={i}
+            className={`text-xs font-medium px-3 py-1 rounded-full ${b.ok ? "bg-forest-100 text-forest-700" : "bg-beige-200 text-chocolate-500"}`}
+          >
+            {b.ok ? b.yes : b.no}
+          </span>
+        ))}
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-beige-300 pb-0">
-        {(["students", "lectures", "assignments"] as Tab[]).map((t) => (
+      <div className="flex gap-0 border-b border-beige-300">
+        {(
+          [
+            { key: "lecture", label: "Lecture Details" },
+            { key: "quiz", label: "Quiz" },
+            { key: "assignment", label: "Assignment" },
+          ] as { key: Tab; label: string }[]
+        ).map((t) => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`px-5 py-2.5 text-sm font-medium capitalize border-b-2 -mb-px transition ${tab === t ? "border-forest-600 text-forest-700" : "border-transparent text-chocolate-500 hover:text-chocolate-700"}`}
+            key={t.key}
+            onClick={() => setTab(t.key)}
+            className={`px-6 py-3 text-sm font-medium border-b-2 -mb-px transition ${
+              tab === t.key
+                ? "border-forest-600 text-forest-700"
+                : "border-transparent text-chocolate-500 hover:text-chocolate-700"
+            }`}
           >
-            {t}
-            {t === "students" && ` (${enrollments.length})`}
-            {t === "lectures" && ` (${lectures.length})`}
+            {t.label}
           </button>
         ))}
       </div>
 
-      {/* ── STUDENTS TAB ── */}
-      {tab === "students" && (
-        <div className="space-y-4">
-          <div className="flex justify-end">
-            <button
-              onClick={() => {
-                setShowEnrollForm(!showEnrollForm);
-                setSelectedStudentIds(new Set());
-                setEnrollSearch("");
-              }}
-              className="bg-forest-600 hover:bg-forest-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition flex items-center gap-2"
-            >
-              <svg
-                className="h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
-              Enroll Students
-            </button>
-          </div>
+      {/* ── LECTURE DETAILS TAB ── */}
+      {tab === "lecture" && (
+        <form onSubmit={saveLecture} className="space-y-5">
+          <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm space-y-5">
+            <h3 className="font-semibold text-chocolate-700">
+              Lecture Details
+            </h3>
 
-          {/* Multi-select enroll panel */}
-          {showEnrollForm && (
-            <div className="bg-white rounded-xl border border-beige-300 p-5 space-y-4">
-              <div className="flex items-center justify-between">
-                <h4 className="font-semibold text-chocolate-700">
-                  Select Students to Enroll
-                </h4>
-                {selectedStudentIds.size > 0 && (
-                  <span className="text-xs bg-forest-100 text-forest-700 px-2.5 py-1 rounded-full font-semibold">
-                    {selectedStudentIds.size} selected
-                  </span>
-                )}
+            <div>
+              <label className="block text-sm font-medium text-chocolate-700 mb-1">
+                Lecture Title <span className="text-red-500">*</span>
+              </label>
+              <input
+                required
+                type="text"
+                value={lectureForm.title}
+                onChange={(e) =>
+                  setLectureForm({ ...lectureForm, title: e.target.value })
+                }
+                className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
+                placeholder="e.g. Lecture 3: CSS Flexbox"
+              />
+            </div>
+
+            {/* ── Video Recording ── */}
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium text-chocolate-700 mb-1">
+                  Recording URL
+                </label>
+                <p className="text-xs text-chocolate-400 mb-2">
+                  Paste a YouTube or Google Drive share link. The video will be
+                  embedded below.
+                </p>
+                <input
+                  type="url"
+                  value={lectureForm.recording_url}
+                  onChange={(e) => {
+                    setLectureForm({
+                      ...lectureForm,
+                      recording_url: e.target.value,
+                    });
+                    setShowVideoPreview(false);
+                  }}
+                  className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
+                  placeholder="https://youtube.com/watch?v=... or https://drive.google.com/file/d/..."
+                />
               </div>
 
-              {/* Search */}
-              <input
-                type="text"
-                value={enrollSearch}
-                onChange={(e) => setEnrollSearch(e.target.value)}
-                placeholder="Search by name or email..."
-                className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
-              />
-
-              {/* Student list */}
-              {filteredUnenrolled.length === 0 ? (
-                <p className="text-sm text-chocolate-400 text-center py-4">
-                  {unenrolledStudents.length === 0
-                    ? "All students are already enrolled."
-                    : "No students match your search."}
-                </p>
-              ) : (
-                <div className="border border-beige-200 rounded-lg overflow-hidden max-h-64 overflow-y-auto">
-                  {/* Select all row */}
-                  <div
-                    className="flex items-center gap-3 px-4 py-2.5 bg-beige-100 border-b border-beige-200 cursor-pointer hover:bg-beige-200 transition"
-                    onClick={toggleAll}
+              {lectureForm.recording_url && videoEmbedUrl && (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowVideoPreview((v) => !v)}
+                    className="flex items-center gap-2 text-forest-600 hover:text-forest-700 text-sm font-medium"
                   >
-                    <input
-                      type="checkbox"
-                      readOnly
-                      checked={
-                        selectedStudentIds.size === filteredUnenrolled.length &&
-                        filteredUnenrolled.length > 0
-                      }
-                      className="accent-forest-600 w-4 h-4"
-                    />
-                    <span className="text-xs font-semibold text-chocolate-600">
-                      Select all ({filteredUnenrolled.length})
-                    </span>
-                  </div>
-                  {filteredUnenrolled.map((s) => (
-                    <div
-                      key={s.id}
-                      className={`flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-beige-50 transition border-b border-beige-100 last:border-0 ${selectedStudentIds.has(s.id) ? "bg-forest-50" : ""}`}
-                      onClick={() => toggleStudent(s.id)}
+                    <svg
+                      className={`h-4 w-4 transition-transform ${showVideoPreview ? "rotate-90" : ""}`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
                     >
-                      <input
-                        type="checkbox"
-                        readOnly
-                        checked={selectedStudentIds.has(s.id)}
-                        className="accent-forest-600 w-4 h-4 shrink-0"
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M9 5l7 7-7 7"
                       />
-                      <div className="w-7 h-7 rounded-full bg-forest-100 text-forest-700 flex items-center justify-center text-xs font-bold shrink-0">
-                        {s.full_name[0]?.toUpperCase()}
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium text-chocolate-700 truncate">
-                          {s.full_name}
-                        </p>
-                        <p className="text-xs text-chocolate-400 truncate">
-                          {s.email}
-                        </p>
+                    </svg>
+                    {showVideoPreview ? "Hide video player" : "Preview video"}
+                  </button>
+
+                  {showVideoPreview && (
+                    <div className="rounded-xl overflow-hidden border border-beige-300 bg-black">
+                      <div
+                        className="relative w-full"
+                        style={{ paddingBottom: "56.25%" }}
+                      >
+                        <iframe
+                          src={videoEmbedUrl}
+                          className="absolute inset-0 w-full h-full"
+                          allow="autoplay; fullscreen; picture-in-picture"
+                          allowFullScreen
+                          title="Lecture recording"
+                        />
                       </div>
                     </div>
-                  ))}
+                  )}
                 </div>
               )}
 
-              <div className="flex gap-3">
-                <button
-                  onClick={enrollSelected}
-                  disabled={selectedStudentIds.size === 0 || enrolling}
-                  className="bg-forest-600 hover:bg-forest-700 disabled:opacity-50 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition"
-                >
-                  {enrolling
-                    ? "Enrolling..."
-                    : `Enroll ${selectedStudentIds.size > 0 ? selectedStudentIds.size : ""} Student${selectedStudentIds.size !== 1 ? "s" : ""}`}
-                </button>
-                <button
-                  onClick={() => {
-                    setShowEnrollForm(false);
-                    setSelectedStudentIds(new Set());
-                    setEnrollSearch("");
-                  }}
-                  className="bg-beige-200 text-chocolate-700 text-sm font-medium px-4 py-2.5 rounded-lg transition"
-                >
-                  Cancel
-                </button>
+              {lectureForm.recording_url && !videoEmbedUrl && (
+                <p className="text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                  ⚠ Link format not recognised. Supported: YouTube and Google
+                  Drive share links.
+                </p>
+              )}
+
+              <div className="bg-beige-100 rounded-lg p-3 text-xs text-chocolate-500 space-y-1">
+                <p className="font-semibold text-chocolate-600">
+                  How to get the correct link:
+                </p>
+                <p>
+                  <span className="font-medium">YouTube:</span> Open the video →
+                  Share → Copy Link
+                </p>
+                <p>
+                  <span className="font-medium">Google Drive:</span> Right-click
+                  video → Get link → &quot;Anyone with the link&quot; → Copy
+                </p>
               </div>
+            </div>
+
+            {/* ── PDF Upload / Link ── */}
+            <div className="space-y-3">
+              <div>
+                <label className="block text-sm font-medium text-chocolate-700 mb-1">
+                  PDF / Notes
+                </label>
+                <p className="text-xs text-chocolate-400 mb-2">
+                  Upload a PDF directly or paste a Google Drive link.
+                </p>
+              </div>
+
+              {/* Upload area */}
+              <div
+                className="border-2 border-dashed border-beige-400 rounded-xl p-6 text-center cursor-pointer hover:border-forest-400 hover:bg-forest-50 transition group"
+                onClick={() => pdfInputRef.current?.click()}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const file = e.dataTransfer.files[0];
+                  if (file) handlePdfUpload(file);
+                }}
+              >
+                <input
+                  ref={pdfInputRef}
+                  type="file"
+                  accept="application/pdf"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handlePdfUpload(f);
+                  }}
+                />
+                {uploadingPdf ? (
+                  <div className="space-y-2">
+                    <div className="w-full bg-beige-200 rounded-full h-2">
+                      <div
+                        className="bg-forest-500 h-2 rounded-full transition-all duration-300"
+                        style={{ width: `${pdfUploadProgress}%` }}
+                      />
+                    </div>
+                    <p className="text-xs text-chocolate-500">
+                      Uploading… {pdfUploadProgress}%
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <svg
+                      className="h-8 w-8 mx-auto text-chocolate-400 group-hover:text-forest-500 transition mb-2"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={1.5}
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
+                      />
+                    </svg>
+                    <p className="text-sm font-medium text-chocolate-600 group-hover:text-forest-600">
+                      Click to upload PDF
+                    </p>
+                    <p className="text-xs text-chocolate-400 mt-1">
+                      or drag and drop · Max 50 MB
+                    </p>
+                  </>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 text-xs text-chocolate-400">
+                <div className="flex-1 h-px bg-beige-300" />
+                <span>or paste a Drive link</span>
+                <div className="flex-1 h-px bg-beige-300" />
+              </div>
+
+              <input
+                type="url"
+                value={lectureForm.pdf_url}
+                onChange={(e) => {
+                  setLectureForm({ ...lectureForm, pdf_url: e.target.value });
+                  setShowPdfPreview(false);
+                }}
+                className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
+                placeholder="https://drive.google.com/file/d/..."
+              />
+
+              {lectureForm.pdf_url && (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowPdfPreview((v) => !v)}
+                    className="flex items-center gap-2 text-forest-600 hover:text-forest-700 text-sm font-medium"
+                  >
+                    <svg
+                      className={`h-4 w-4 transition-transform ${showPdfPreview ? "rotate-90" : ""}`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M9 5l7 7-7 7"
+                      />
+                    </svg>
+                    {showPdfPreview ? "Hide PDF viewer" : "Preview PDF"}
+                  </button>
+
+                  {showPdfPreview && pdfEmbedUrl && (
+                    <div className="rounded-xl overflow-hidden border border-beige-300">
+                      <iframe
+                        src={pdfEmbedUrl}
+                        className="w-full"
+                        style={{ height: "520px" }}
+                        title="Lecture PDF"
+                      />
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={savingLecture}
+              className="bg-forest-600 hover:bg-forest-700 disabled:opacity-60 text-white font-medium px-6 py-2.5 rounded-lg text-sm transition"
+            >
+              {savingLecture ? "Saving..." : "Save Lecture"}
+            </button>
+            {lectureSaved && (
+              <span className="text-forest-600 text-sm font-medium">
+                ✓ Saved!
+              </span>
+            )}
+          </div>
+        </form>
+      )}
+
+      {/* ── QUIZ TAB ── */}
+      {tab === "quiz" && (
+        <div className="space-y-4">
+          {/* Quiz mode switcher — only shown when quiz exists */}
+          {quiz && (
+            <div className="flex gap-1 bg-beige-100 rounded-xl p-1 w-fit">
+              {(["build", "preview", "results"] as QuizMode[]).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => {
+                    setQuizMode(m);
+                    if (m !== "results") {
+                      setQuizSubmitted(false);
+                      setStudentAnswers(new Array(questions.length).fill(null));
+                    }
+                  }}
+                  className={`px-4 py-1.5 rounded-lg text-sm font-medium capitalize transition ${
+                    quizMode === m
+                      ? "bg-white text-forest-700 shadow-sm"
+                      : "text-chocolate-500 hover:text-chocolate-700"
+                  }`}
+                >
+                  {m === "build"
+                    ? "⚙ Build"
+                    : m === "preview"
+                      ? "▶ Take Quiz"
+                      : "📊 Results"}
+                </button>
+              ))}
             </div>
           )}
 
-          {/* Enrolled students table */}
-          <div className="bg-white rounded-2xl border border-beige-300 shadow-sm overflow-hidden">
-            {enrollments.length === 0 ? (
-              <div className="py-12 text-center text-chocolate-500 text-sm">
-                No students enrolled yet.
-              </div>
-            ) : (
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr className="bg-beige-100">
-                    <th className="px-6 py-3 text-left font-semibold text-chocolate-600">
-                      Student
-                    </th>
-                    <th className="px-6 py-3 text-left font-semibold text-chocolate-600">
-                      Email
-                    </th>
-                    <th className="px-6 py-3 text-left font-semibold text-chocolate-600">
-                      Enrolled
-                    </th>
-                    <th className="px-6 py-3 text-left font-semibold text-chocolate-600">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-beige-200">
-                  {enrollments.map((e) => (
-                    <tr key={e.id} className="hover:bg-beige-100 transition">
-                      <td className="px-6 py-4 font-medium text-chocolate-700">
-                        <div className="flex items-center gap-2">
-                          <div className="w-7 h-7 rounded-full bg-forest-100 text-forest-700 flex items-center justify-center text-xs font-bold shrink-0">
-                            {e.student?.full_name[0]?.toUpperCase()}
-                          </div>
-                          {e.student?.full_name}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 text-chocolate-600">
-                        {e.student?.email}
-                      </td>
-                      <td className="px-6 py-4 text-chocolate-500">
-                        {new Date(e.enrolled_at).toLocaleDateString("en-GB", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </td>
-                      <td className="px-6 py-4 flex gap-3">
-                        <Link
-                          href={`/admin/students/${e.student_id}/progress?enrollment=${e.id}`}
-                          className="text-forest-600 hover:underline text-sm font-medium"
-                        >
-                          Progress
-                        </Link>
-                        <button
-                          onClick={() => removeEnrollment(e.id)}
-                          className="text-red-500 hover:text-red-700 text-sm font-medium"
-                        >
-                          Remove
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* ── LECTURES TAB ── */}
-      {tab === "lectures" && (
-        <div className="space-y-4">
-          <div className="flex justify-end">
-            <button
-              onClick={() => setShowLectureForm(!showLectureForm)}
-              className="bg-forest-600 hover:bg-forest-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition flex items-center gap-2"
-            >
-              <svg
-                className="h-4 w-4"
-                fill="none"
-                viewBox="0 0 24 24"
-                stroke="currentColor"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M12 4v16m8-8H4"
-                />
-              </svg>
-              Add Lecture
-            </button>
-          </div>
-
-          {showLectureForm && (
+          {/* ── BUILD MODE ── */}
+          {(!quiz || quizMode === "build") && (
             <form
-              onSubmit={addLecture}
-              className="bg-white rounded-xl border border-beige-300 p-5 space-y-4"
+              onSubmit={saveQuiz}
+              className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm space-y-6"
             >
-              <div>
-                <h4 className="font-semibold text-chocolate-700 mb-1">
-                  New Lecture
-                </h4>
-                <p className="text-xs text-chocolate-400">
-                  Give it a title — add recording, PDF, quiz, and assignment
-                  from the Manage page after saving.
-                </p>
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-chocolate-700">
+                  {quiz ? "Edit Quiz" : "Create Quiz"}
+                </h3>
+                {quiz && (
+                  <button
+                    type="button"
+                    onClick={deleteQuiz}
+                    className="text-red-500 hover:text-red-700 text-xs font-medium border border-red-200 px-3 py-1.5 rounded-lg transition"
+                  >
+                    Delete Quiz
+                  </button>
+                )}
               </div>
+
               <div>
                 <label className="block text-sm font-medium text-chocolate-700 mb-1">
-                  Lecture Title <span className="text-red-500">*</span>
+                  Quiz Title <span className="text-red-500">*</span>
                 </label>
                 <input
-                  required
                   type="text"
-                  value={lectureTitle}
-                  onChange={(e) => setLectureTitle(e.target.value)}
+                  value={quizTitle}
+                  onChange={(e) => setQuizTitle(e.target.value)}
                   className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
-                  placeholder="e.g. Lecture 1: Introduction to HTML"
+                  placeholder="e.g. Quiz 3: CSS Flexbox Basics"
                 />
               </div>
-              <div className="flex gap-3">
+
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-sm font-semibold text-chocolate-700">
+                    Questions ({questions.length})
+                  </p>
+                  <p className="text-xs text-chocolate-400">
+                    Each correct answer ={" "}
+                    {questions.length > 0
+                      ? Math.round(100 / questions.length)
+                      : 0}{" "}
+                    pts
+                  </p>
+                </div>
+
+                {questions.map((q, qi) => (
+                  <div
+                    key={qi}
+                    className="bg-beige-100 rounded-xl p-5 space-y-4 border border-beige-300"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-bold text-chocolate-700">
+                        Question {qi + 1}
+                      </p>
+                      {questions.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeQuestion(qi)}
+                          className="text-red-400 hover:text-red-600 text-xs font-medium"
+                        >
+                          ✕ Remove
+                        </button>
+                      )}
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-chocolate-600 mb-1">
+                        Question Text <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={q.q}
+                        onChange={(e) => updateQ(qi, e.target.value)}
+                        className="w-full px-3 py-2 rounded-lg border border-beige-400 outline-none text-sm bg-white focus:ring-2 focus:ring-forest-500"
+                        placeholder="What is the correct HTML tag for a paragraph?"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-chocolate-600 mb-2">
+                        Options —{" "}
+                        <span className="text-forest-600">
+                          click the circle to mark the correct answer
+                        </span>
+                      </label>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {q.options.map((opt, oi) => (
+                          <div
+                            key={oi}
+                            className={`flex items-center gap-3 p-2.5 rounded-lg border cursor-pointer transition ${
+                              q.answer === oi
+                                ? "border-forest-500 bg-forest-50"
+                                : "border-beige-300 bg-white hover:border-forest-300"
+                            }`}
+                            onClick={() => setAnswer(qi, oi)}
+                          >
+                            <div
+                              className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 transition ${
+                                q.answer === oi
+                                  ? "border-forest-600 bg-forest-600"
+                                  : "border-beige-400"
+                              }`}
+                            >
+                              {q.answer === oi && (
+                                <svg
+                                  className="h-3 w-3 text-white"
+                                  fill="none"
+                                  viewBox="0 0 24 24"
+                                  stroke="currentColor"
+                                >
+                                  <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={3}
+                                    d="M5 13l4 4L19 7"
+                                  />
+                                </svg>
+                              )}
+                            </div>
+                            <input
+                              type="text"
+                              value={opt}
+                              onChange={(e) => {
+                                e.stopPropagation();
+                                updateOption(qi, oi, e.target.value);
+                              }}
+                              onClick={(e) => e.stopPropagation()}
+                              className="flex-1 bg-transparent outline-none text-sm text-chocolate-700 placeholder:text-chocolate-400"
+                              placeholder={`Option ${String.fromCharCode(65 + oi)}`}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                      {q.answer >= 0 && (
+                        <p className="text-xs text-forest-600 mt-1">
+                          ✓ Correct answer: Option{" "}
+                          {String.fromCharCode(65 + q.answer)} — &quot;
+                          {q.options[q.answer] || "not filled yet"}&quot;
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={addQuestion}
+                className="flex items-center gap-2 text-forest-600 hover:text-forest-700 text-sm font-medium border border-forest-300 hover:border-forest-500 px-4 py-2 rounded-lg transition"
+              >
+                <svg
+                  className="h-4 w-4"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M12 4v16m8-8H4"
+                  />
+                </svg>
+                Add Question
+              </button>
+
+              <div className="flex items-center gap-3">
                 <button
                   type="submit"
-                  disabled={saving}
-                  className="bg-forest-600 hover:bg-forest-700 disabled:opacity-60 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition"
+                  disabled={savingQuiz}
+                  className="bg-forest-600 hover:bg-forest-700 disabled:opacity-60 text-white font-medium px-6 py-2.5 rounded-lg text-sm transition"
                 >
-                  {saving ? "Saving..." : "Add Lecture"}
+                  {savingQuiz
+                    ? "Saving..."
+                    : quiz
+                      ? "Update Quiz"
+                      : "Create Quiz"}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowLectureForm(false);
-                    setLectureTitle("");
-                  }}
-                  className="bg-beige-200 text-chocolate-700 text-sm font-medium px-4 py-2.5 rounded-lg transition"
-                >
-                  Cancel
-                </button>
+                {quizSaved && (
+                  <span className="text-forest-600 text-sm font-medium">
+                    ✓ Saved!
+                  </span>
+                )}
               </div>
             </form>
           )}
 
-          <div className="space-y-3">
-            {lectures.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-beige-300 py-12 text-center text-chocolate-500 text-sm">
-                No lectures yet.
+          {/* ── TAKE QUIZ MODE ── */}
+          {quiz && quizMode === "preview" && (
+            <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm space-y-6">
+              <div>
+                <h3 className="font-semibold text-chocolate-700 text-lg">
+                  {quizTitle}
+                </h3>
+                <p className="text-sm text-chocolate-400 mt-1">
+                  {questions.length} questions ·{" "}
+                  {questions.length > 0
+                    ? Math.round(100 / questions.length)
+                    : 0}{" "}
+                  points each
+                </p>
               </div>
-            ) : (
-              lectures.map((lecture) => (
-                <div
-                  key={lecture.id}
-                  className="bg-white rounded-xl border border-beige-300 p-5"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <p className="font-semibold text-chocolate-700">
-                        {lecture.order_index}. {lecture.title}
-                      </p>
-                      <div className="flex gap-3 mt-2 flex-wrap">
-                        {[
-                          { ok: !!lecture.recording_url, label: "Recording" },
-                          { ok: !!lecture.pdf_url, label: "PDF/Notes" },
-                          {
-                            ok: !!lecture.quizzes?.length,
-                            label: `Quiz${lecture.quizzes?.length ? ` (${lecture.quizzes.length})` : ""}`,
-                          },
-                          {
-                            ok: !!lecture.assignments?.length,
-                            label: "Assignment",
-                          },
-                        ].map(({ ok, label }) => (
+
+              <div className="space-y-5">
+                {questions.map((q, qi) => (
+                  <div key={qi} className="space-y-3">
+                    <p className="text-sm font-semibold text-chocolate-700">
+                      {qi + 1}. {q.q}
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {q.options.map((opt, oi) => (
+                        <button
+                          key={oi}
+                          type="button"
+                          onClick={() => selectAnswer(qi, oi)}
+                          className={`flex items-center gap-3 p-3 rounded-lg border text-left text-sm transition ${
+                            studentAnswers[qi] === oi
+                              ? "border-forest-500 bg-forest-50 text-forest-700"
+                              : "border-beige-300 hover:border-forest-300 text-chocolate-600"
+                          }`}
+                        >
                           <span
-                            key={label}
-                            className={`text-xs px-2 py-0.5 rounded-full font-medium ${ok ? "bg-forest-100 text-forest-700" : "bg-beige-200 text-chocolate-400"}`}
+                            className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 text-xs font-bold transition ${
+                              studentAnswers[qi] === oi
+                                ? "border-forest-600 bg-forest-600 text-white"
+                                : "border-beige-400 text-chocolate-400"
+                            }`}
                           >
-                            {ok ? `✓ ${label}` : `○ No ${label.toLowerCase()}`}
+                            {String.fromCharCode(65 + oi)}
                           </span>
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t border-beige-200">
+                <p className="text-xs text-chocolate-400">
+                  {studentAnswers.filter((a) => a !== null).length} /{" "}
+                  {questions.length} answered
+                </p>
+                <button
+                  type="button"
+                  onClick={submitQuiz}
+                  className="bg-forest-600 hover:bg-forest-700 text-white font-medium px-8 py-2.5 rounded-lg text-sm transition"
+                >
+                  Submit Quiz
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ── RESULTS MODE ── */}
+          {quiz && quizMode === "results" && quizSubmitted && (
+            <div className="space-y-4">
+              {/* Score card */}
+              <div
+                className={`rounded-2xl border p-6 text-center ${
+                  quizScore >= 80
+                    ? "bg-forest-50 border-forest-200"
+                    : quizScore >= 50
+                      ? "bg-amber-50 border-amber-200"
+                      : "bg-red-50 border-red-200"
+                }`}
+              >
+                <div
+                  className={`text-5xl font-bold mb-1 ${
+                    quizScore >= 80
+                      ? "text-forest-600"
+                      : quizScore >= 50
+                        ? "text-amber-600"
+                        : "text-red-500"
+                  }`}
+                >
+                  {quizScore}%
+                </div>
+                <p className="text-sm font-medium text-chocolate-600">
+                  {
+                    studentAnswers.filter((a, i) => a === questions[i].answer)
+                      .length
+                  }{" "}
+                  out of {questions.length} correct
+                </p>
+                <p
+                  className={`text-xs mt-1 ${
+                    quizScore >= 80
+                      ? "text-forest-600"
+                      : quizScore >= 50
+                        ? "text-amber-600"
+                        : "text-red-500"
+                  }`}
+                >
+                  {quizScore >= 80
+                    ? "🎉 Excellent work!"
+                    : quizScore >= 50
+                      ? "📚 Good effort — review the mistakes below."
+                      : "❌ Keep studying and try again."}
+                </p>
+              </div>
+
+              {/* Per-question breakdown */}
+              <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm space-y-5">
+                <h3 className="font-semibold text-chocolate-700">
+                  Question Breakdown
+                </h3>
+                {questions.map((q, qi) => {
+                  const studentAns = studentAnswers[qi];
+                  const isCorrect = studentAns === q.answer;
+                  return (
+                    <div
+                      key={qi}
+                      className={`rounded-xl p-4 border space-y-2 ${
+                        isCorrect
+                          ? "bg-forest-50 border-forest-200"
+                          : "bg-red-50 border-red-200"
+                      }`}
+                    >
+                      <div className="flex items-start gap-2">
+                        <span
+                          className={`shrink-0 w-5 h-5 rounded-full flex items-center justify-center text-xs font-bold mt-0.5 ${
+                            isCorrect
+                              ? "bg-forest-500 text-white"
+                              : "bg-red-400 text-white"
+                          }`}
+                        >
+                          {isCorrect ? "✓" : "✕"}
+                        </span>
+                        <p className="text-sm font-medium text-chocolate-700">
+                          {qi + 1}. {q.q}
+                        </p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2">
+                        {q.options.map((opt, oi) => (
+                          <div
+                            key={oi}
+                            className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs ${
+                              oi === q.answer
+                                ? "bg-forest-100 text-forest-700 font-semibold"
+                                : oi === studentAns && !isCorrect
+                                  ? "bg-red-100 text-red-700"
+                                  : "text-chocolate-500"
+                            }`}
+                          >
+                            <span className="font-bold">
+                              {String.fromCharCode(65 + oi)}.
+                            </span>
+                            {opt}
+                            {oi === q.answer && (
+                              <span className="ml-auto">✓ correct</span>
+                            )}
+                            {oi === studentAns && !isCorrect && (
+                              <span className="ml-auto">your answer</span>
+                            )}
+                          </div>
                         ))}
                       </div>
                     </div>
-                    <div className="flex gap-3 shrink-0 ml-4">
-                      <Link
-                        href={`/admin/batches/${batchId}/lectures/${lecture.id}`}
-                        className="text-forest-600 hover:underline text-sm font-medium"
-                      >
-                        Manage
-                      </Link>
-                      <button
-                        onClick={() => deleteLecture(lecture.id)}
-                        className="text-red-500 hover:text-red-700 text-sm font-medium"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      )}
+                  );
+                })}
+              </div>
 
-      {/* ── ASSIGNMENTS TAB ── */}
-      {tab === "assignments" && (
-        <div className="space-y-4">
-          {enrollments.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-beige-300 py-12 text-center text-chocolate-500 text-sm">
-              No students enrolled yet.
-            </div>
-          ) : (
-            <div className="space-y-6">
-              {lectures.map(
-                (lecture) =>
-                  lecture.assignments?.length > 0 && (
-                    <div
-                      key={lecture.id}
-                      className="bg-white rounded-2xl border border-beige-300 overflow-hidden"
-                    >
-                      <div className="px-6 py-4 bg-beige-100 border-b border-beige-200">
-                        <p className="font-semibold text-chocolate-700">
-                          {lecture.title}
-                        </p>
-                      </div>
-                      {lecture.assignments.map((assignment) => (
-                        <div
-                          key={assignment.id}
-                          className="px-6 py-4 border-b border-beige-100 last:border-0"
-                        >
-                          <div className="flex items-center justify-between">
-                            <p className="font-medium text-chocolate-700 text-sm">
-                              {assignment.title}
-                            </p>
-                            <Link
-                              href={`/admin/assignments/${assignment.id}`}
-                              className="text-forest-600 hover:underline text-sm font-medium"
-                            >
-                              View Submissions
-                            </Link>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ),
-              )}
-              {lectures.every((l) => !l.assignments?.length) && (
-                <div className="bg-white rounded-2xl border border-beige-300 py-12 text-center text-chocolate-500 text-sm">
-                  No assignments yet. Add them from the Lectures tab.
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={retakeQuiz}
+                className="w-full border border-forest-300 text-forest-600 hover:bg-forest-50 font-medium py-2.5 rounded-lg text-sm transition"
+              >
+                ↩ Retake Quiz
+              </button>
             </div>
           )}
         </div>
+      )}
+
+      {/* ── ASSIGNMENT TAB ── */}
+      {tab === "assignment" && (
+        <form
+          onSubmit={saveAssignment}
+          className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm space-y-5"
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="font-semibold text-chocolate-700">
+              {assignment ? "Edit Assignment" : "Create Assignment"}
+            </h3>
+            {assignment && (
+              <div className="flex items-center gap-3">
+                <Link
+                  href={`/admin/assignments/${assignment.id}`}
+                  className="text-forest-600 hover:underline text-xs font-medium border border-forest-300 px-3 py-1.5 rounded-lg transition"
+                >
+                  View Submissions
+                </Link>
+                <button
+                  type="button"
+                  onClick={deleteAssignment}
+                  className="text-red-500 hover:text-red-700 text-xs font-medium border border-red-200 px-3 py-1.5 rounded-lg transition"
+                >
+                  Delete
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-chocolate-700 mb-1">
+              Assignment Title <span className="text-red-500">*</span>
+            </label>
+            <input
+              required
+              type="text"
+              value={assignForm.title}
+              onChange={(e) =>
+                setAssignForm({ ...assignForm, title: e.target.value })
+              }
+              className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
+              placeholder="e.g. Build a responsive navbar"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-chocolate-700 mb-1">
+              Instructions
+            </label>
+            <p className="text-xs text-chocolate-400 mb-2">
+              Be specific about what the student needs to submit.
+            </p>
+            <textarea
+              rows={5}
+              value={assignForm.instructions}
+              onChange={(e) =>
+                setAssignForm({ ...assignForm, instructions: e.target.value })
+              }
+              className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100 resize-none"
+              placeholder="Create a fully responsive navigation bar using HTML and CSS Flexbox..."
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-chocolate-700 mb-1">
+              Due Date (optional)
+            </label>
+            <input
+              type="date"
+              value={assignForm.due_date}
+              onChange={(e) =>
+                setAssignForm({ ...assignForm, due_date: e.target.value })
+              }
+              className="w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
+            />
+          </div>
+
+          <div className="bg-beige-100 rounded-lg p-3 text-xs text-chocolate-500">
+            <p className="font-semibold text-chocolate-600 mb-1">
+              How student submissions work:
+            </p>
+            <p>
+              Students write their answer or paste a link in the student portal.
+              You then grade each submission (0–100) and optionally leave
+              feedback.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <button
+              type="submit"
+              disabled={savingAssign}
+              className="bg-forest-600 hover:bg-forest-700 disabled:opacity-60 text-white font-medium px-6 py-2.5 rounded-lg text-sm transition"
+            >
+              {savingAssign
+                ? "Saving..."
+                : assignment
+                  ? "Update Assignment"
+                  : "Create Assignment"}
+            </button>
+            {assignSaved && (
+              <span className="text-forest-600 text-sm font-medium">
+                ✓ Saved!
+              </span>
+            )}
+          </div>
+        </form>
       )}
     </div>
   );
