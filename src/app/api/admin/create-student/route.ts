@@ -83,8 +83,8 @@ function welcomeEmailHtml(
               <p style="margin:0 0 12px;color:#5c3317;font-size:14px;font-weight:700;">How to log in:</p>
               <ol style="margin:0;padding-left:20px;color:#555;font-size:14px;line-height:2;">
                 <li>Click the login URL above</li>
-                <li>Enter your email and temporary password</li>
-                <li>Change your password from your profile settings</li>
+                <li>Enter your email and password</li>
+                <li>You'll have accessed your rasekh portal</li>
               </ol>
             </td>
           </tr>
@@ -110,7 +110,7 @@ function welcomeEmailHtml(
           <tr>
             <td style="padding:0 40px 32px;">
               <p style="margin:0 0 12px;color:#888;font-size:13px;line-height:1.7;">
-                If you have any questions, reply to this email or reach us on WhatsApp at <strong>03254888192</strong>.
+                If you have any questions, reach us on WhatsApp at <strong>03254888192</strong>.
               </p>
               <p style="margin:0;color:#888;font-size:13px;line-height:1.7;">
                 May Allah put barakah in your learning journey. 🌿
