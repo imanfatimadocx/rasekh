@@ -42,6 +42,17 @@ const COURSE_LABELS: Record<string, string> = {
   ml: "Machine Learning",
 };
 
+const WAITLIST_FILTER_OPTIONS = [
+  { key: "all", label: "All Courses" },
+  { key: "workshop", label: "Workshop" },
+  { key: "web_dev", label: "Web Dev" },
+  { key: "programming", label: "Programming" },
+  { key: "cyber", label: "Cyber Security" },
+  { key: "adv_web", label: "Adv. Web Tech" },
+  { key: "cyber_range", label: "Cyber Range" },
+  { key: "ml", label: "Machine Learning" },
+];
+
 // Tabs where "Add Student" button makes sense
 const COURSE_TABS = [
   "web_dev",
@@ -107,9 +118,12 @@ export default function RegistrationsPage() {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState("workshop");
+  const [waitlistFilter, setWaitlistFilter] = useState<string>("all");
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [copiedCol, setCopiedCol] = useState<ColKey | null>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkDeleting, setBulkDeleting] = useState(false);
   const hasFetched = useRef(false);
 
   // Add Student modal state
@@ -141,8 +155,46 @@ export default function RegistrationsPage() {
     setDeletingId(id);
     await supabase.from("registrations").delete().eq("id", id);
     setRegistrations((prev) => prev.filter((r) => r.id !== id));
+    setSelected((prev) => {
+      const s = new Set(prev);
+      s.delete(id);
+      return s;
+    });
     setDeletingId(null);
     if (expandedId === id) setExpandedId(null);
+  }
+
+  async function bulkDelete() {
+    if (selected.size === 0) return;
+    if (
+      !confirm(
+        `Delete ${selected.size} registration${selected.size !== 1 ? "s" : ""}? This cannot be undone.`,
+      )
+    )
+      return;
+    setBulkDeleting(true);
+    const ids = [...selected];
+    await supabase.from("registrations").delete().in("id", ids);
+    setRegistrations((prev) => prev.filter((r) => !selected.has(r.id)));
+    setSelected(new Set());
+    if (expandedId && ids.includes(expandedId)) setExpandedId(null);
+    setBulkDeleting(false);
+  }
+
+  function toggleSelect(id: string) {
+    setSelected((prev) => {
+      const s = new Set(prev);
+      s.has(id) ? s.delete(id) : s.add(id);
+      return s;
+    });
+  }
+
+  function toggleSelectAll() {
+    if (selected.size === filtered.length && filtered.length > 0) {
+      setSelected(new Set());
+    } else {
+      setSelected(new Set(filtered.map((r) => r.id)));
+    }
   }
 
   function openAddStudent(reg: Registration) {
@@ -193,8 +245,11 @@ export default function RegistrationsPage() {
   }
 
   const filtered = (() => {
-    if (activeTab === "waitlist")
-      return registrations.filter((r) => r.is_waitlist);
+    if (activeTab === "waitlist") {
+      const waitlist = registrations.filter((r) => r.is_waitlist);
+      if (waitlistFilter === "all") return waitlist;
+      return waitlist.filter((r) => r.form_type === waitlistFilter);
+    }
     return registrations.filter(
       (r) => r.form_type === activeTab && !r.is_waitlist,
     );
@@ -280,6 +335,7 @@ export default function RegistrationsPage() {
               onClick={() => {
                 setActiveTab(tab.key);
                 setExpandedId(null);
+                setSelected(new Set());
               }}
               className={`px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition whitespace-nowrap ${
                 activeTab === tab.key
@@ -302,6 +358,60 @@ export default function RegistrationsPage() {
         })}
       </div>
 
+      {/* Waitlist course filter */}
+      {activeTab === "waitlist" && (
+        <div className="flex items-center gap-3">
+          <label className="text-sm font-medium text-chocolate-600 shrink-0">
+            Filter by course:
+          </label>
+          <select
+            value={waitlistFilter}
+            onChange={(e) => {
+              setWaitlistFilter(e.target.value);
+              setExpandedId(null);
+              setSelected(new Set());
+            }}
+            className="px-3 py-2 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-white text-chocolate-700"
+          >
+            {WAITLIST_FILTER_OPTIONS.map((opt) => {
+              const count =
+                opt.key === "all"
+                  ? registrations.filter((r) => r.is_waitlist).length
+                  : registrations.filter(
+                      (r) => r.is_waitlist && r.form_type === opt.key,
+                    ).length;
+              return (
+                <option key={opt.key} value={opt.key}>
+                  {opt.label} ({count})
+                </option>
+              );
+            })}
+          </select>
+        </div>
+      )}
+
+      {/* Bulk action bar */}
+      {selected.size > 0 && (
+        <div className="flex items-center gap-4 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+          <span className="text-sm font-medium text-red-700">
+            {selected.size} selected
+          </span>
+          <button
+            onClick={bulkDelete}
+            disabled={bulkDeleting}
+            className="text-sm bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white font-medium px-4 py-1.5 rounded-lg transition"
+          >
+            {bulkDeleting ? "Deleting..." : `Delete ${selected.size}`}
+          </button>
+          <button
+            onClick={() => setSelected(new Set())}
+            className="text-sm text-red-600 hover:underline ml-auto"
+          >
+            Clear selection
+          </button>
+        </div>
+      )}
+
       {filtered.length === 0 ? (
         <div className="bg-white rounded-2xl border border-beige-300 py-16 text-center text-chocolate-500 text-sm">
           No registrations in this category yet.
@@ -312,6 +422,22 @@ export default function RegistrationsPage() {
             <table className="min-w-full text-sm">
               <thead>
                 <tr className="bg-beige-100 border-b border-beige-200">
+                  <th className="px-4 py-3 w-10">
+                    <input
+                      type="checkbox"
+                      checked={
+                        selected.size === filtered.length && filtered.length > 0
+                      }
+                      ref={(el) => {
+                        if (el)
+                          el.indeterminate =
+                            selected.size > 0 &&
+                            selected.size < filtered.length;
+                      }}
+                      onChange={toggleSelectAll}
+                      className="accent-forest-600 w-4 h-4 cursor-pointer"
+                    />
+                  </th>
                   <ColHeader
                     col="name"
                     label="Name"
@@ -366,8 +492,16 @@ export default function RegistrationsPage() {
                 {filtered.map((reg) => (
                   <Fragment key={reg.id}>
                     <tr
-                      className={`hover:bg-beige-50 transition ${expandedId === reg.id ? "bg-beige-50" : ""}`}
+                      className={`hover:bg-beige-50 transition ${expandedId === reg.id ? "bg-beige-50" : ""} ${selected.has(reg.id) ? "bg-red-50" : ""}`}
                     >
+                      <td className="px-4 py-3 w-10">
+                        <input
+                          type="checkbox"
+                          checked={selected.has(reg.id)}
+                          onChange={() => toggleSelect(reg.id)}
+                          className="accent-forest-600 w-4 h-4 cursor-pointer"
+                        />
+                      </td>
                       <td className="px-5 py-3 font-medium text-chocolate-700 whitespace-nowrap">
                         <div className="flex items-center gap-2">
                           <div className="w-7 h-7 rounded-full bg-forest-100 text-forest-700 flex items-center justify-center text-xs font-bold shrink-0">

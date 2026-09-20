@@ -12,6 +12,8 @@ type Settings = {
   workshop_total_slots: number;
   workshop_slots_visible: boolean;
   workshop_whatsapp_link: string;
+  workshop_name: string;
+  workshop_description: string;
   stat_students: number;
   stat_batches: number;
   stat_websites: number;
@@ -218,7 +220,10 @@ function FreeSlotsRow({
   return (
     <div className="col-span-2 bg-amber-50 border border-amber-200 rounded-xl p-4 space-y-3">
       <p className="text-xs font-semibold text-amber-800">
-        Free / Subsidised Slots
+        Free / Subsidised Slots{" "}
+        <span className="font-normal text-amber-600">
+          (toggle above controls visibility on the public form)
+        </span>
       </p>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -352,14 +357,12 @@ function BeginnerCourseSection({
           settings={settings}
           onChange={(k, v) => onChange(k, v)}
         />
-        {freeSlots && (
-          <FreeSlotsRow
-            totalKey={`${prefix}_free_slots_total` as keyof Settings}
-            leftKey={freeLeftKey}
-            settings={settings}
-            onChange={(k, v) => onChange(k, v)}
-          />
-        )}
+        <FreeSlotsRow
+          totalKey={`${prefix}_free_slots_total` as keyof Settings}
+          leftKey={freeLeftKey}
+          settings={settings}
+          onChange={(k, v) => onChange(k, v)}
+        />
       </div>
     </div>
   );
@@ -454,14 +457,12 @@ function AdvancedCourseSection({
           settings={settings}
           onChange={(k, v) => onChange(k, v)}
         />
-        {freeSlots && (
-          <FreeSlotsRow
-            totalKey={`${prefix}_free_slots_total` as keyof Settings}
-            leftKey={freeLeftKey}
-            settings={settings}
-            onChange={(k, v) => onChange(k, v)}
-          />
-        )}
+        <FreeSlotsRow
+          totalKey={`${prefix}_free_slots_total` as keyof Settings}
+          leftKey={freeLeftKey}
+          settings={settings}
+          onChange={(k, v) => onChange(k, v)}
+        />
       </div>
     </div>
   );
@@ -663,6 +664,25 @@ export default function SiteSettingsPage() {
               </div>
             </div>
           )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3">
+          <Field
+            label="Workshop Name (shown on registration modal)"
+            value={settings.workshop_name ?? ""}
+            onChange={(v) => update("workshop_name", v)}
+          />
+          <div>
+            <label className="block text-xs font-medium text-chocolate-600 mb-1">
+              Workshop Description (shown on homepage card)
+            </label>
+            <textarea
+              value={settings.workshop_description ?? ""}
+              onChange={(e) => update("workshop_description", e.target.value)}
+              rows={2}
+              className="w-full px-3 py-2 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100 resize-none"
+            />
+          </div>
         </div>
 
         <div>
