@@ -531,12 +531,12 @@ export default function HomePageClient() {
                   <div className="absolute inset-0 bg-forest-900/65" aria-hidden="true" />
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center px-6">
                     <span className="text-xs font-semibold uppercase tracking-widest text-forest-300 mb-2">Monthly · Free</span>
-                    <h3 className="text-xl font-bold leading-tight">&ldquo;Being your Favourite Friend&rdquo; a Workshop</h3>
+                    <h3 className="text-xl font-bold leading-tight">&ldquo;Oversharing | A vicious loop of self Hatred&rdquo; a Workshop</h3>
                   </div>
                 </div>
                 <div className="p-7 flex flex-col flex-1">
                   <p className="text-chocolate-600 text-sm leading-relaxed mb-5">
-                    A free workshop on exploring yourself, finding your worth, and how being skillful leads you to becoming your own favorite friend.
+                    A free workshop on why girls tend to oversharre to connect with others, and how to break the cycle of self-hatred that comes with it.
                   </p>
                   {settings ? (
                     <div className="bg-beige-50 border border-beige-200 rounded-xl px-4 py-3 mb-5 space-y-1.5">
