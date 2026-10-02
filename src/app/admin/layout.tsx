@@ -1,15 +1,18 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import Image from 'next/image'
-import { createClient } from '@/lib/supabase/client'
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
+import { createClient } from "@/lib/supabase/client";
+import { useAdminRole } from "@/app/hooks/useAdminRole";
 
+// permission key required to see this nav item (null = visible to all admins)
 const NAV_ITEMS = [
   {
     label: "Overview",
     href: "/admin",
+    permission: null,
     icon: (
       <svg
         className="h-5 w-5"
@@ -29,6 +32,7 @@ const NAV_ITEMS = [
   {
     label: "Batches",
     href: "/admin/batches",
+    permission: "manage_courses",
     icon: (
       <svg
         className="h-5 w-5"
@@ -48,6 +52,7 @@ const NAV_ITEMS = [
   {
     label: "Students",
     href: "/admin/students",
+    permission: "manage_students",
     icon: (
       <svg
         className="h-5 w-5"
@@ -67,6 +72,7 @@ const NAV_ITEMS = [
   {
     label: "Registrations",
     href: "/admin/registrations",
+    permission: "view_registrations",
     icon: (
       <svg
         className="h-5 w-5"
@@ -86,6 +92,7 @@ const NAV_ITEMS = [
   {
     label: "Reviews",
     href: "/admin/reviews",
+    permission: null,
     icon: (
       <svg
         className="h-5 w-5"
@@ -105,6 +112,7 @@ const NAV_ITEMS = [
   {
     label: "Contact Submissions",
     href: "/admin/contacts",
+    permission: null,
     icon: (
       <svg
         className="h-5 w-5"
@@ -124,6 +132,7 @@ const NAV_ITEMS = [
   {
     label: "Newsletter",
     href: "/admin/newsletter",
+    permission: "manage_newsletters",
     icon: (
       <svg
         className="h-5 w-5"
@@ -143,6 +152,7 @@ const NAV_ITEMS = [
   {
     label: "Site Settings",
     href: "/admin/settings",
+    permission: null,
     icon: (
       <svg
         className="h-5 w-5"
@@ -165,37 +175,80 @@ const NAV_ITEMS = [
       </svg>
     ),
   },
+  {
+    label: "Admin Users",
+    href: "/admin/sub-admins",
+    permission: "super_admin_only" as const,
+    icon: (
+      <svg
+        className="h-5 w-5"
+        fill="none"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+      >
+        <path
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          strokeWidth={2}
+          d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
+        />
+      </svg>
+    ),
+  },
 ];
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  const router = useRouter()
-  const [sidebarOpen, setSidebarOpen] = useState(false)
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { can, isSuperAdmin, loading: roleLoading } = useAdminRole();
 
   async function handleSignOut() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push('/login')
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/login");
   }
+
+  // Filter nav items based on role
+  const visibleNav = NAV_ITEMS.filter((item) => {
+    if (roleLoading) return false;
+    if (item.permission === "super_admin_only") return isSuperAdmin;
+    if (item.permission === null) return true;
+    return can(item.permission as Parameters<typeof can>[0]);
+  });
 
   return (
     <div className="min-h-screen bg-beige-100 flex">
-
       {/* Mobile overlay */}
       {sidebarOpen && (
-        <div className="fixed inset-0 bg-black opacity-40 z-20 md:hidden" onClick={() => setSidebarOpen(false)} />
+        <div
+          className="fixed inset-0 bg-black opacity-40 z-20 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
       )}
 
       {/* Sidebar */}
-      <aside className={`
+      <aside
+        className={`
         fixed top-0 left-0 h-screen w-64 bg-forest-900 text-white z-30 flex flex-col
         transform transition-transform duration-300 ease-in-out
-        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
+        ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
         md:sticky md:translate-x-0 md:top-0 md:h-screen md:z-auto md:shrink-0
-      `}>
+      `}
+      >
         {/* Logo */}
         <div className="flex items-center gap-3 px-6 py-5 border-b border-forest-700">
-          <Image src="/images/Logo.png" alt="Rasekh" width={36} height={36} className="rounded-lg" />
+          <Image
+            src="/images/Logo.png"
+            alt="Rasekh"
+            width={36}
+            height={36}
+            className="rounded-lg"
+          />
           <div>
             <p className="font-bold text-beige-200 leading-tight">Rasekh</p>
             <p className="text-xs text-forest-400">Admin Panel</p>
@@ -204,8 +257,8 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
 
         {/* Nav */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
-          {NAV_ITEMS.map(item => {
-            const active = pathname === item.href
+          {visibleNav.map((item) => {
+            const active = pathname === item.href;
             return (
               <Link
                 key={item.href}
@@ -213,14 +266,14 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                 onClick={() => setSidebarOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition ${
                   active
-                    ? 'bg-forest-600 text-white'
-                    : 'text-forest-300 hover:bg-forest-800 hover:text-white'
+                    ? "bg-forest-600 text-white"
+                    : "text-forest-300 hover:bg-forest-800 hover:text-white"
                 }`}
               >
                 {item.icon}
                 {item.label}
               </Link>
-            )
+            );
           })}
         </nav>
 
@@ -230,8 +283,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             onClick={handleSignOut}
             className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-forest-300 hover:bg-forest-800 hover:text-white transition w-full"
           >
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+              />
             </svg>
             Sign Out
           </button>
@@ -239,8 +302,18 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             href="/"
             className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-forest-300 hover:bg-forest-800 hover:text-white transition mt-1"
           >
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+              />
             </svg>
             View Site
           </Link>
@@ -251,22 +324,39 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
         <header className="bg-white border-b border-beige-300 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
-          <button className="md:hidden text-chocolate-700" onClick={() => setSidebarOpen(true)}>
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+          <button
+            className="md:hidden text-chocolate-700"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <svg
+              className="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 6h16M4 12h16M4 18h16"
+              />
             </svg>
           </button>
           <h1 className="text-lg font-semibold text-chocolate-700 hidden md:block">
-            {NAV_ITEMS.find(n => pathname.startsWith(n.href) && (n.href !== '/admin' || pathname === '/admin'))?.label ?? 'Admin'}
+            {NAV_ITEMS.find(
+              (n) =>
+                pathname.startsWith(n.href) &&
+                (n.href !== "/admin" || pathname === "/admin"),
+            )?.label ?? "Admin"}
           </h1>
-          <span className="text-xs bg-forest-100 text-forest-700 px-3 py-1 rounded-full font-medium">Admin</span>
+          <span className="text-xs bg-forest-100 text-forest-700 px-3 py-1 rounded-full font-medium">
+            {isSuperAdmin ? "Super Admin" : "Sub Admin"}
+          </span>
         </header>
 
         {/* Page content */}
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto">
-          {children}
-        </main>
+        <main className="flex-1 p-6 md:p-8 overflow-y-auto">{children}</main>
       </div>
     </div>
-  )
+  );
 }

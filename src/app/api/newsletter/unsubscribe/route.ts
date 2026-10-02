@@ -52,7 +52,7 @@ function unsubscribedHtml(message: string) {
 </head>
 <body>
   <div class="card">
-    <div style="font-size:40px;margin-bottom:16px;">👋</div>
+    <div style="font-size:40px;margin-bottom:16px;"></div>
     <h1>Unsubscribed</h1>
     <p>${message}</p>
     <p style="margin-top:16px;"><a href="/">Back to Rasekh</a></p>

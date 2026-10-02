@@ -25,6 +25,7 @@ export const ALL_PERMISSIONS = [
   { key: "view_registrations", label: "View registrations" },
   { key: "manage_courses", label: "Manage courses & batches" },
   { key: "manage_students", label: "Manage students & enrollments" },
+  { key: "manage_site_settings", label: "Manage site settings" },
 ] as const;
 
 export type PermissionKey = (typeof ALL_PERMISSIONS)[number]["key"];
