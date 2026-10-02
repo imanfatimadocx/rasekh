@@ -81,7 +81,7 @@ export default function PublicNewsletterListPage() {
           <div className="mt-10 max-w-md mx-auto">
             {subState === "success" ? (
               <div className="bg-forest-800 rounded-2xl px-6 py-5 flex items-center gap-3">
-                <span className="text-2xl">🎉</span>
+                <span className="text-2xl"></span>
                 <p className="text-forest-200 text-sm text-left">
                   You&apos;re subscribed! You&apos;ll get the next issue
                   straight in your inbox.

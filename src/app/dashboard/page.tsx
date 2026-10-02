@@ -415,7 +415,7 @@ export default function DashboardPage() {
                           >
                             {lecture.quizSubmitted
                               ? "✓ Quiz done"
-                              : "📝 Quiz pending"}
+                              : "Quiz pending"}
                           </span>
                         )}
                         {lecture.hasAssignment && (

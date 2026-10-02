@@ -202,7 +202,7 @@ export default function PublicNewsletterIssuePage() {
           </p>
           {subState === "success" ? (
             <p className="text-forest-300">
-              🎉 You&apos;re subscribed! See you in the next issue.
+              You&apos;re subscribed! See you in the next issue.
             </p>
           ) : (
             <form

@@ -424,7 +424,7 @@ export default function LectureManagePage() {
                   rel="noopener noreferrer"
                   className="block text-xs text-forest-600 hover:underline"
                 >
-                  🎬 Test recording link →
+                  Test recording link →
                 </a>
               )}
               {lectureForm.pdf_url && (
@@ -434,7 +434,7 @@ export default function LectureManagePage() {
                   rel="noopener noreferrer"
                   className="block text-xs text-forest-600 hover:underline"
                 >
-                  📄 Test PDF link →
+                  Test PDF link →
                 </a>
               )}
             </div>
