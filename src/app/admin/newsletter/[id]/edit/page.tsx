@@ -373,7 +373,7 @@ function Toolbar({ editor }: { editor: Editor | null }) {
       <input
         ref={imageInputRef}
         type="file"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/gif"
         className="hidden"
         onChange={handleImageUpload}
       />
@@ -434,17 +434,13 @@ export default function NewsletterEditorPage() {
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({
-        // disable the ones we're adding separately
-      }),
+      StarterKit.configure({ underline: false }),
       Underline,
-      Link.configure({ openOnClick: false }),
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       TextStyle,
       Color,
       FontFamily,
       FontSize,
-      // `inline` is the correct option (not resizable) for standard TipTap Image
       Image.configure({ inline: false }),
       Link.configure({ openOnClick: false }),
     ],
@@ -643,7 +639,7 @@ export default function NewsletterEditorPage() {
           type="text"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
-          placeholder="e.g. October 2026, Finding Your Path"
+          placeholder="e.g. October 2026 — Finding Your Path"
           className="w-full px-4 py-3 rounded-lg border border-beige-300 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-white"
         />
         {title && (
@@ -685,7 +681,7 @@ export default function NewsletterEditorPage() {
         <input
           ref={coverInputRef}
           type="file"
-          accept="image/*"
+          accept="image/jpeg,image/png,image/webp,image/gif"
           className="hidden"
           onChange={handleCoverUpload}
         />
