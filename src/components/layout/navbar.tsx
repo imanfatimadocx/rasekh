@@ -28,6 +28,7 @@ export default function Navbar() {
         <Link href="/#about" className="font-medium hover:text-forest-600 transition text-chocolate-700">About</Link>
         <Link href="/services" className="font-medium hover:text-forest-600 transition text-chocolate-700">Services</Link>
         <Link href="/portfolio" className="font-medium hover:text-forest-600 transition text-chocolate-700">Portfolio</Link>
+        <Link href="/newsletter" className="font-medium hover:text-forest-600 transition text-chocolate-700">Newsletter</Link>
         <Link href="/#contact" className="font-medium hover:text-forest-600 transition text-chocolate-700">Contact Us</Link>
         <Link
           href="/login"
@@ -56,7 +57,7 @@ export default function Navbar() {
         <Link href="/#courses" onClick={() => setMenuOpen(false)} className="block font-medium hover:text-forest-600 transition text-chocolate-700">Courses</Link>
         <Link href="/#about" onClick={() => setMenuOpen(false)} className="block font-medium hover:text-forest-600 transition text-chocolate-700">About</Link>
         <Link href="/services" onClick={() => setMenuOpen(false)} className="block font-medium hover:text-forest-600 transition text-chocolate-700">Services</Link>
-        <Link href="/portfolio" onClick={() => setMenuOpen(false)} className="block font-medium hover:text-forest-600 transition text-chocolate-700">Portfolio</Link>
+        <Link href="/newsletter" onClick={() => setMenuOpen(false)} className="block font-medium hover:text-forest-600 transition text-chocolate-700">Newsletter</Link>
         <Link href="/#contact" onClick={() => setMenuOpen(false)} className="block font-medium hover:text-forest-600 transition text-chocolate-700">Contact Us</Link>
         <Link
           href="/login"
