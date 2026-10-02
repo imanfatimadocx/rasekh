@@ -528,6 +528,7 @@ function ContactForm() {
         <textarea
           id="contact-message"
           rows={3}
+          required
           value={form.message}
           onChange={(e) => setForm({ ...form, message: e.target.value })}
           className="w-full px-4 py-3 rounded-lg border border-beige-300 focus:ring-2 focus:ring-forest-500 outline-none bg-white text-sm transition resize-none"
