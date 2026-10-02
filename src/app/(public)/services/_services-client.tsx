@@ -227,7 +227,7 @@ function CourseScrollCard({
         </div>
         {batchStart !== 'TBA' ? (
           <div className="flex items-center justify-between">
-            <span className="text-xs text-chocolate-500">🗓 {batchStart}</span>
+            <span className="text-xs text-chocolate-500"> {batchStart}</span>
             <span className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full ${urgent ? 'bg-red-100 text-red-600' : 'bg-forest-100 text-forest-700'}`}>
               <span className={`w-1.5 h-1.5 rounded-full ${urgent ? 'bg-red-500' : 'bg-forest-500'}`} />
               {seats} left
@@ -293,7 +293,7 @@ function BeginnerCard({ course, onRegister }: { course: BeginnerData; onRegister
         {/* Batch + seats */}
         <div className="flex items-center justify-between mt-3">
           <p className="text-sm text-chocolate-500">
-            {course.batchStart !== 'TBA' ? `🗓 Batch starts ${course.batchStart}` : 'Next batch date TBA'}
+            {course.batchStart !== 'TBA' ? ` Batch starts ${course.batchStart}` : 'Next batch date TBA'}
           </p>
           {course.batchStart !== 'TBA' && <SeatsBadge seats={course.seats} />}
         </div>
@@ -386,7 +386,7 @@ function AdvancedCard({ course, onRegister }: { course: AdvancedData; onRegister
 
         <div className="flex items-center justify-between mt-3">
           <p className="text-sm text-chocolate-500">
-            {course.batchStart !== 'TBA' ? `🗓 Starts ${course.batchStart}` : 'Batch date TBA'}
+            {course.batchStart !== 'TBA' ? ` Starts ${course.batchStart}` : 'Batch date TBA'}
           </p>
           {course.batchStart !== 'TBA' && <SeatsBadge seats={course.seats} />}
         </div>
@@ -577,7 +577,7 @@ export default function ServicesClient() {
 
         {/* ── COURSE DETAIL DRAWER ─────────────────────────────────────── */}
         {selectedCourse && (
-          <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-4 pb-0 sm:pb-4"
+          <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm px-4 pb-0 sm:pb-4"
             onClick={() => setSelectedCourse(null)}>
             <div className="bg-white rounded-t-3xl sm:rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-y-auto"
               onClick={e => e.stopPropagation()}>

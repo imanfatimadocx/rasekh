@@ -459,7 +459,7 @@ export default function BatchDetailPage() {
                   New Lecture
                 </h4>
                 <p className="text-xs text-chocolate-400">
-                  Give it a title — add recording, PDF, quiz, and assignment
+                  Give it a title, add recording, PDF, quiz, and assignment
                   from the Manage page after saving.
                 </p>
               </div>
