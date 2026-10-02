@@ -434,7 +434,7 @@ export default function NewsletterEditorPage() {
 
   const editor = useEditor({
     extensions: [
-      StarterKit.configure({ underline: false }),
+      StarterKit.configure({ underline: false, link: false }),
       Underline,
       TextAlign.configure({ types: ["heading", "paragraph"] }),
       TextStyle,
