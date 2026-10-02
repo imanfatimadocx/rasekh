@@ -77,7 +77,9 @@ export async function POST(req: NextRequest) {
     const StarterKit = (await import("@tiptap/starter-kit")).default;
     const Underline = (await import("@tiptap/extension-underline")).default;
     const TextAlign = (await import("@tiptap/extension-text-align")).default;
-    const TextStyle = (await import("@tiptap/extension-text-style"));
+    const { TextStyle } = (await import("@tiptap/extension-text-style")) as {
+      TextStyle: Parameters<typeof generateHTML>[1][number];
+    };
     const { Color } = await import("@tiptap/extension-color");
     const FontFamily = (await import("@tiptap/extension-font-family")).default;
     const Link_ = (await import("@tiptap/extension-link")).default;
