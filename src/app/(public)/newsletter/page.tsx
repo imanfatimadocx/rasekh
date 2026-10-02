@@ -71,12 +71,13 @@ export default function PublicNewsletterListPage() {
         <div className="absolute inset-0 bg-black/65" />
         <div className="relative z-10">
           <h1 className="text-4xl md:text-5xl font-bold mb-4 tracking-tight">
-            The Rasekh Newsletter
+            A Letter For You
           </h1>
           <p className="text-forest-300 text-lg max-w-xl mx-auto leading-relaxed">
-            Monthly letters on learning, language, and the joy of understanding.
-            Read past issues below or subscribe to get the next one in your
-            inbox.
+            Once a month, we sit down and write to you like a friend would.
+            About girlhood, faith, the things we&apos;re figuring out, and the
+            purpose Allah ﷻ has given us. You&apos;re not just a reader here.
+            You&apos;re one of us.
           </p>
           <div className="mt-10 max-w-md mx-auto">
             {subState === "success" ? (
