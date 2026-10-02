@@ -14,7 +14,7 @@ import {
 
 interface AdminUser {
   id: string;
-  name: string | null;
+  full_name: string | null;
   email: string | null;
   admin_role: AdminRole;
   permissions: Record<string, boolean>;
@@ -22,6 +22,8 @@ interface AdminUser {
 
 export default function AdminSubAdminsPage() {
   const { isSuperAdmin, loading: roleLoading } = useAdminRole();
+  // const { isSuperAdmin, loading: roleLoading } = useAdminRole();
+  console.log("role check:", { isSuperAdmin, roleLoading });
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
@@ -32,9 +34,9 @@ export default function AdminSubAdminsPage() {
       const supabase = createClient();
       const { data } = await supabase
         .from("profiles")
-        .select("id, name, email, admin_role, permissions")
+        .select("id, full_name, email, admin_role, permissions")
         .eq("role", "admin")
-        .order("name");
+        .order("full_name");
       if (!cancelled) {
         setAdmins((data ?? []) as AdminUser[]);
         setLoading(false);
@@ -130,7 +132,7 @@ export default function AdminSubAdminsPage() {
               <div className="flex items-center justify-between flex-wrap gap-3">
                 <div>
                   <p className="font-semibold text-chocolate-700">
-                    {admin.name ?? "(no name)"}
+                    {admin.full_name ?? "(no name)"}
                   </p>
                   <p className="text-sm text-chocolate-400">
                     {admin.email ?? admin.id}

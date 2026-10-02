@@ -13,7 +13,7 @@ export type AdminRole = "super_admin" | "sub_admin";
 
 export interface AdminProfile {
   id: string;
-  name: string;
+  full_name: string;
   email: string;
   adminRole: AdminRole;
   permissions: Record<string, boolean>;
@@ -46,14 +46,14 @@ export function useAdminRole() {
 
       const { data } = await supabase
         .from("profiles")
-        .select("id, name, email, admin_role, permissions")
+        .select("id, full_name, email, admin_role, permissions")
         .eq("id", user.id)
         .single();
 
       if (data) {
         setProfile({
           id: data.id,
-          name: data.name ?? "",
+          full_name: data.full_name ?? "",
           email: data.email ?? user.email ?? "",
           adminRole: (data.admin_role as AdminRole) ?? "super_admin",
           permissions: (data.permissions as Record<string, boolean>) ?? {},
