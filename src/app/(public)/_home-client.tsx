@@ -437,7 +437,7 @@ function ContactForm() {
     );
 
   return (
-    <form className="space-y-5" onSubmit={handleSubmit} noValidate>
+    <form className="space-y-5" onSubmit={handleSubmit}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
           <label
