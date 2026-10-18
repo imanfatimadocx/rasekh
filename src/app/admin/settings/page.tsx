@@ -80,6 +80,16 @@ type Settings = {
   ml_free_slots_available: boolean;
   ml_free_slots_total: number;
   ml_free_slots_left: number;
+  // Promo codes
+  promo_1_code: string;
+  promo_1_discount: number;
+  promo_1_active: boolean;
+  promo_2_code: string;
+  promo_2_discount: number;
+  promo_2_active: boolean;
+  promo_3_code: string;
+  promo_3_discount: number;
+  promo_3_active: boolean;
 };
 
 function Toggle({
@@ -120,12 +130,14 @@ function Field({
   onChange,
   type = "text",
   hint,
+  placeholder,
 }: {
   label: string;
   value: string | number;
   onChange: (v: string) => void;
   type?: string;
   hint?: string;
+  placeholder?: string;
 }) {
   return (
     <div>
@@ -136,6 +148,7 @@ function Field({
         type={type}
         value={value ?? ""}
         onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
         className="w-full px-3 py-2 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100"
       />
       {hint && <p className="text-xs text-chocolate-400 mt-1">{hint}</p>}
@@ -285,8 +298,6 @@ function BeginnerCourseSection({
   const totalKey = `${prefix}_total_seats` as keyof Settings;
   const freeSlotsKey = `${prefix}_free_slots_available` as keyof Settings;
   const freeLeftKey = `${prefix}_free_slots_left` as keyof Settings;
-  // No dedicated free_slots_total per beginner course — use a workaround key
-  // We'll use a synthetic "total" computed from left + taken; admin sets left directly
   const isOpen = settings[openKey] as boolean;
   const freeSlots = settings[freeSlotsKey] as boolean;
 
@@ -468,6 +479,83 @@ function AdvancedCourseSection({
   );
 }
 
+/** Single promo code row */
+function PromoRow({
+  n,
+  code,
+  discount,
+  active,
+  onChange,
+}: {
+  n: 1 | 2 | 3;
+  code: string;
+  discount: number;
+  active: boolean;
+  onChange: (key: keyof Settings, value: string | number | boolean) => void;
+}) {
+  const codeKey = `promo_${n}_code` as keyof Settings;
+  const discountKey = `promo_${n}_discount` as keyof Settings;
+  const activeKey = `promo_${n}_active` as keyof Settings;
+
+  return (
+    <div
+      className={`rounded-xl border p-4 space-y-3 transition ${active ? "border-forest-300 bg-forest-50" : "border-beige-200 bg-beige-50"}`}
+    >
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold text-chocolate-600">Promo {n}</p>
+        <button
+          type="button"
+          onClick={() => onChange(activeKey, !active)}
+          className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors shrink-0 ${active ? "bg-forest-600" : "bg-beige-400"}`}
+        >
+          <span
+            className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform ${active ? "translate-x-5" : "translate-x-1"}`}
+          />
+        </button>
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        <div className="col-span-2">
+          <label className="block text-xs font-medium text-chocolate-600 mb-1">
+            Code
+          </label>
+          <input
+            type="text"
+            value={code}
+            onChange={(e) => onChange(codeKey, e.target.value.toUpperCase())}
+            placeholder="e.g. RASEKH20"
+            className="w-full px-3 py-2 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-white font-mono uppercase tracking-wider"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-medium text-chocolate-600 mb-1">
+            Discount %
+          </label>
+          <div className="relative">
+            <input
+              type="number"
+              min={1}
+              max={100}
+              value={discount}
+              onChange={(e) => onChange(discountKey, Number(e.target.value))}
+              className="w-full px-3 py-2 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-white"
+            />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-chocolate-400 pointer-events-none">
+              %
+            </span>
+          </div>
+        </div>
+      </div>
+      {code && discount > 0 && (
+        <p className="text-xs text-forest-700">
+          <span className="font-mono font-semibold">{code}</span> gives{" "}
+          <span className="font-semibold">{discount}% off</span> ·{" "}
+          {active ? "Active" : "Inactive (won't work on forms)"}
+        </p>
+      )}
+    </div>
+  );
+}
+
 export default function SiteSettingsPage() {
   const supabase = createClient();
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -583,6 +671,40 @@ export default function SiteSettingsPage() {
             type="number"
             value={settings.stat_websites}
             onChange={(v) => update("stat_websites", Number(v))}
+          />
+        </div>
+      </div>
+
+      {/* Promo Codes */}
+      <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm space-y-4">
+        <div>
+          <h3 className="font-semibold text-chocolate-700">Promo Codes</h3>
+          <p className="text-xs text-chocolate-400 mt-1">
+            Students enter these on the registration form to get a discount on
+            the course fee. Toggle off to deactivate without deleting.
+          </p>
+        </div>
+        <div className="space-y-3">
+          <PromoRow
+            n={1}
+            code={settings.promo_1_code ?? ""}
+            discount={settings.promo_1_discount ?? 0}
+            active={settings.promo_1_active ?? false}
+            onChange={update}
+          />
+          <PromoRow
+            n={2}
+            code={settings.promo_2_code ?? ""}
+            discount={settings.promo_2_discount ?? 0}
+            active={settings.promo_2_active ?? false}
+            onChange={update}
+          />
+          <PromoRow
+            n={3}
+            code={settings.promo_3_code ?? ""}
+            discount={settings.promo_3_discount ?? 0}
+            active={settings.promo_3_active ?? false}
+            onChange={update}
           />
         </div>
       </div>
