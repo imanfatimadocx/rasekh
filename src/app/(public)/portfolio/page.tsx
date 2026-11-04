@@ -7,65 +7,64 @@ import Link from 'next/link'
 
 const CLIENT_REVIEWS = [
   {
-    name: 'Muhammad Najam ul Islam',
-    company: 'The Pickle Shop',
+    name: "Muhammad Najam ul Islam",
+    company: "The Pickle Shop",
     text: "I got my website developed by Rasekh and I am 100% satisfied and happy with their services. They developed it perfectly like how it was designed on Figma, which was my main requirement. The communication was on point, I didn't have to explain to them anything more than once, and the delivery was right on time. I would recommend Rasekh to anyone willing to get their website developed. I'm sure their other services would be as good as their website development. 10/10.",
     rating: 5,
   },
 
   {
-    name: 'Noor Fatima',
-    company: 'Lumos Book Tours',
-    text: "I hired them in first month of launching my business, and i had no clear vision in my head of what i want, i just gave them vague ideas, and content to be added, but the website they developed had me in awe, they did full research in my market and added everything accordingly, honestly I was really impressed and since then, they've been my go to person for anything related to my website, whenever i want any changes, want additions, have new content or new pages added, i just go to them, and they've never disappointed, my life's really been so much easier just because of them, as they're quick to respond, trustworthy, and very talented, their communication is brilliant&excl; 10/10 recommended if you want someone affordable, and reliable to build your website for you!!",
-    rating: 5
-
+    name: "Zainab Haroon",
+    company: "Zameen Par",
+    text: "Rasekh does not play about fetching the best solutions out there. They developed the website for Zameen Per with great efficiency and detail. We had Iman as our very first workshop host as well; she picked up the details from our meetings about the program agenda and incorporated them effortlessly. Any additions or changes throughout the process were efficiently dealt with. Rasekh has been a truly reliable partner, thorough in their research, swift in their assistance, an excellent service provider, and a great friend throughout!",
+    rating: 5,
   },
   {
-    name: 'Fatima',
-    company: 'Hunargah',
+    name: "Fatima",
+    company: "Hunargah",
     text: "The design and overall performance of the website has been good, and you delivered it on time. Even a month later when I messaged you about an issue I was having running it on my laptop, you resolved that too. A month ago when I first messaged you, I was very stressed. I felt like I couldn't complete the project and that I would never do anything coding-related again. But after you delivered the project, I visited your website and Instagram, and I don't know why, but just seeing your posts gave me hope that In Sha Allah within 2-3 months I will definitely join one of your courses. May Allah bless you with success and barakah in your life 🌸",
     rating: 5,
   },
-]
+];
 
 const PROJECTS = [
   {
-    title: 'The Pickle Shop',
-    category: 'Front-end Web App',
-    desc: 'A custom website for a local pickle business, featuring a product gallery, contact form, and responsive design.',
-    tags: ['HTML', 'Tailwind CSS', 'JavaScript'],
-    image: '/images/pickle-shop.png',
-    link: 'https://thepickleshop.store',
+    title: "The Pickle Shop",
+    category: "Front-end Web App",
+    desc: "A custom website for a local pickle business, featuring a product gallery, contact form, and responsive design.",
+    tags: ["HTML", "Tailwind CSS", "JavaScript"],
+    image: "/images/pickle-shop.png",
+    link: "https://thepickleshop.store",
   },
   {
-    title: 'Lumos Book Tour',
-    category: 'Web Application',
-    desc: 'A custom and responsive online book tour services platform for authors and readers, with booking and functionality.',
-    tags: ['HTML', 'Tailwind CSS', 'JavaScript'],
-    image: '/images/lumosbooktour.png',
-    link: 'https://lumosbooktour.com',
+    title: "Zameen Par",
+    category: "Web Application",
+    desc: "Zameen Par is an anti-brainrot community event website for slow-living workshops and floor-sitting circles (in-person and online), with registration, reviews and cohort sign-ups, all editable from an admin panel.",
+    tags: ["HTML", "Tailwind CSS", "JavaScript"],
+    image: "/images/zameen-par.png",
+    link: "https://zameen-par.netlify.app",
   },
   {
-    title: 'Hunargah',
-    category: 'Full Stack Website',
-    desc: 'An AI based comprehensive website to encourage education for underprivileged children in Pakistan, in Urdu and Punjabi.',
-    tags: ['Next.js', 'Supabase', 'Groq AI'],
-    image: '/images/hunargah.png',
-    link: 'https://hunargah.vercel.app',
+    title: "Hunargah",
+    category: "Full Stack Website",
+    desc: "An AI based comprehensive website to encourage education for underprivileged children in Pakistan, in Urdu and Punjabi.",
+    tags: ["Next.js", "Supabase", "Groq AI"],
+    image: "/images/hunargah.png",
+    link: "https://hunargah.vercel.app",
   },
-]
+];
 
 const BRANDS = [
   // { name: 'Anhar', logo: '/images/anhar-logo.png' },
   { name: 'Hunargah', logo: '/images/hunargah-logo.png' },
   { name: 'The Pickle Shop', logo: '/images/pickleshop-logo.png' },
-  { name: 'Lumos Book Tour', logo: '/images/lumos-logo.jpeg' },
+  { name: 'Zameen Par', logo: '/images/logo.jpeg' },
 ]
 
 const STATS = [
-  { value: '50+', label: 'Students Trained' },
+  { value: '100+', label: 'Students Trained' },
   { value: '6', label: 'Courses Offered' },
-  { value: '5+', label: 'Batches Completed' },
+  { value: '10', label: 'Batches Completed' },
   { value: '5+', label: 'Brands Partnered With' },
 ]
 
