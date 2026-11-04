@@ -39,8 +39,8 @@ const PROJECTS = [
   {
     title: "Zameen Par",
     category: "Web Application",
-    desc: "An anti-brainrot community event website for slow-living workshops and floor-sitting circles",
-    tags: ["HTML", "Tailwind CSS", "JavaScript"],
+    desc: "An anti-brainrot community event website for slow-living workshops and floor-sitting circles, all editable from an admin panel.",
+    tags: ["Tailwind CSS", "JavaScript", "Supabase"],
     image: "/images/zameen-par.png",
     link: "https://zameen-par.netlify.app",
   },
