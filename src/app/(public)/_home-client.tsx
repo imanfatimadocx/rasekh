@@ -132,18 +132,90 @@ function SeatsBadge({ seats }: { seats: number }) {
   );
 }
 
-// ── Testimonial ───────────────────────────────────────────────────────────────
+// ── Testimonial Modal ─────────────────────────────────────────────────────────
+
+function TestimonialModal({
+  name,
+  course,
+  text,
+  onClose,
+}: {
+  name: string;
+  course: string;
+  text: string;
+  onClose: () => void;
+}) {
+  const initials = name
+    .split(" ")
+    .map((w) => w[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase();
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-8 relative"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          onClick={onClose}
+          className="absolute top-4 right-4 text-chocolate-400 hover:text-chocolate-700 transition"
+          aria-label="Close"
+        >
+          <svg
+            className="h-5 w-5"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+          >
+            <path
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              strokeWidth={2}
+              d="M6 18L18 6M6 6l12 12"
+            />
+          </svg>
+        </button>
+
+        <div className="flex items-center gap-3 mb-6">
+          <div className="w-11 h-11 bg-forest-100 rounded-full flex items-center justify-center shrink-0">
+            <span className="text-forest-700 font-bold text-sm">
+              {initials}
+            </span>
+          </div>
+          <div>
+            <p className="font-semibold text-chocolate-800 text-sm leading-tight">
+              {name}
+            </p>
+            <p className="text-xs text-chocolate-500 mt-0.5">{course}</p>
+          </div>
+        </div>
+
+        <blockquote className="text-chocolate-700 text-sm leading-relaxed">
+          &ldquo;{text}&rdquo;
+        </blockquote>
+      </div>
+    </div>
+  );
+}
+
+// ── Testimonial Card ──────────────────────────────────────────────────────────
 
 function TestimonialCard({
   name,
   course,
   text,
+  onReadMore,
 }: {
   name: string;
   course: string;
   text: string;
+  onReadMore: () => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const initials = name
     .split(" ")
     .map((w) => w[0])
@@ -151,9 +223,10 @@ function TestimonialCard({
     .join("")
     .toUpperCase();
   const isLong = text.length > 180;
+  const preview = isLong ? text.slice(0, 180).trimEnd() + "…" : text;
 
   return (
-    <article className="bg-white border border-beige-200 p-7 rounded-2xl shadow-sm shrink-0 w-85 max-[640px]:w-70 flex flex-col">
+    <article className="bg-white border border-beige-200 p-7 rounded-2xl shadow-sm shrink-0 w-85 max-[640px]:w-70 flex flex-col h-64">
       <div className="flex items-center gap-3 mb-5">
         <div
           className="w-11 h-11 bg-forest-100 rounded-full flex items-center justify-center shrink-0"
@@ -168,17 +241,15 @@ function TestimonialCard({
           <p className="text-xs text-chocolate-500 mt-0.5">{course}</p>
         </div>
       </div>
-      <blockquote
-        className={`text-chocolate-700 text-sm leading-relaxed overflow-hidden transition-all duration-300 ${expanded || !isLong ? "" : "max-h-18"}`}
-      >
-        &ldquo;{text}&rdquo;
+      <blockquote className="text-chocolate-700 text-sm leading-relaxed flex-1">
+        &ldquo;{preview}&rdquo;
       </blockquote>
       {isLong && (
         <button
           className="text-forest-600 font-medium text-xs mt-3 hover:underline text-left"
-          onClick={() => setExpanded(!expanded)}
+          onClick={onReadMore}
         >
-          {expanded ? "Read less" : "Read more"}
+          Read more
         </button>
       )}
     </article>
@@ -554,13 +625,17 @@ function ContactForm() {
 // ── Main ──────────────────────────────────────────────────────────────────────
 
 export default function HomePageClient() {
-  // Stable client ref — createClient() must not be called on every render
   const supabaseRef = useRef(createClient());
   const supabase = supabaseRef.current;
 
   const [reviews, setReviews] = useState<Review[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [modal, setModal] = useState<ModalState>(null);
+  const [activeTestimonial, setActiveTestimonial] = useState<{
+    name: string;
+    course: string;
+    text: string;
+  } | null>(null);
 
   const fetchData = useCallback(async () => {
     const [{ data: reviewData }, { data: settingsData }] = await Promise.all([
@@ -710,7 +785,6 @@ export default function HomePageClient() {
       ]
     : [];
 
-  // Workshop name falls back gracefully if column doesn't exist yet
   const workshopName = settings?.workshop_name || "Free Workshop";
   const workshopDescription =
     settings?.workshop_description || "A free workshop open to everyone.";
@@ -725,6 +799,13 @@ export default function HomePageClient() {
           freeSlotAvailable={modal.freeSlotAvailable}
           fee={modal.fee}
           onClose={() => setModal(null)}
+        />
+      )}
+
+      {activeTestimonial && (
+        <TestimonialModal
+          {...activeTestimonial}
+          onClose={() => setActiveTestimonial(null)}
         />
       )}
 
@@ -1330,7 +1411,7 @@ export default function HomePageClient() {
               </p>
             </div>
             <div
-              className="overflow-x-auto pb-4 -mx-6 px-6"
+              className="overflow-x-auto pb-4 -mx-6 px-6 [&::-webkit-scrollbar]:h-1.5 [&::-webkit-scrollbar-track]:bg-beige-200 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-forest-400 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-forest-600"
               role="list"
               aria-label="Student testimonials"
             >
@@ -1341,6 +1422,7 @@ export default function HomePageClient() {
                       name={t.name}
                       course={t.course}
                       text={t.text}
+                      onReadMore={() => setActiveTestimonial(t)}
                     />
                   </div>
                 ))}
