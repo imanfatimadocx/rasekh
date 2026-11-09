@@ -2,6 +2,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import ClientLeadModal from "@/components/ClientLeadModal";
 
 // ─── Data ─────────────────────────────────────────────────────────────────────
 
@@ -270,11 +271,15 @@ export default function PortfolioPage() {
   const [activeReview, setActiveReview] = useState<
     (typeof CLIENT_REVIEWS)[0] | null
   >(null);
+  const [leadModalOpen, setLeadModalOpen] = useState(false);
 
   return (
     <>
       {activeReview && (
         <ReviewModal {...activeReview} onClose={() => setActiveReview(null)} />
+      )}
+      {leadModalOpen && (
+        <ClientLeadModal onClose={() => setLeadModalOpen(false)} />
       )}
 
       {/* Hero */}
@@ -364,12 +369,12 @@ export default function PortfolioPage() {
           </div>
           <p className="text-center text-sm text-chocolate-500 mt-8">
             Want to see what we can build for you?{" "}
-            <Link
-              href="/#contact"
+            <button
+              onClick={() => setLeadModalOpen(true)}
               className="text-forest-600 hover:underline font-medium"
             >
               Get in touch
-            </Link>
+            </button>
           </p>
         </div>
       </section>
@@ -422,12 +427,12 @@ export default function PortfolioPage() {
             >
               View Our Courses
             </Link>
-            <Link
-              href="/#contact"
-              className="btn-primary inline-block bg-beige-500 hover:bg-beige-400 text-chocolate-700 font-medium px-8 py-4 rounded-xl shadow-lg"
+            <button
+              onClick={() => setLeadModalOpen(true)}
+              className="btn-primary bg-beige-500 hover:bg-beige-400 text-chocolate-700 font-medium px-8 py-4 rounded-xl shadow-lg"
             >
-              Contact Us
-            </Link>
+              Get in Touch
+            </button>
           </div>
         </div>
       </section>

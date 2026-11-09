@@ -1,30 +1,43 @@
-'use client'
+"use client";
 
-import { useState, useEffect } from 'react'
-import Link from 'next/link'
-import { usePathname, useRouter } from 'next/navigation'
-import Image from 'next/image'
-import { createClient } from '@/lib/supabase/client'
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import Image from "next/image";
+import { createClient } from "@/lib/supabase/client";
+import NotificationBell from "@/components/NotificationBell";
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  const router = useRouter()
-  const [sidebarOpen, setSidebarOpen] = useState(false)
-  const [studentName, setStudentName] = useState('')
+export default function DashboardLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [studentName, setStudentName] = useState("");
+  const [userId, setUserId] = useState("");
 
   useEffect(() => {
-    const supabase = createClient()
+    const supabase = createClient();
     supabase.auth.getUser().then(({ data: { user } }) => {
-      if (!user) return
-      supabase.from('profiles').select('full_name').eq('id', user.id).single()
-        .then(({ data }) => { if (data) setStudentName(data.full_name) })
-    })
-  }, [])
+      if (!user) return;
+      setUserId(user.id);
+      supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", user.id)
+        .single()
+        .then(({ data }) => {
+          if (data) setStudentName(data.full_name);
+        });
+    });
+  }, []);
 
   async function handleSignOut() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    router.push('/login')
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    router.push("/login");
   }
 
   const navItems = [
@@ -91,19 +104,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="min-h-screen bg-beige-100 flex">
       {/* Mobile overlay */}
       {sidebarOpen && (
-        <div className="fixed inset-0 bg-black opacity-40 z-20 md:hidden" onClick={() => setSidebarOpen(false)} />
+        <div
+          className="fixed inset-0 bg-black opacity-40 z-20 md:hidden"
+          onClick={() => setSidebarOpen(false)}
+        />
       )}
 
       {/* Sidebar */}
-      <aside className={`
+      <aside
+        className={`
         fixed top-0 left-0 h-screen w-64 bg-forest-900 text-white z-30 flex flex-col
         transform transition-transform duration-300 ease-in-out
-        ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
-       md:translate-x-0 md:sticky md:top-0 md:h-screen md:z-auto md:shrink-0
-      `}>
+        ${sidebarOpen ? "translate-x-0" : "-translate-x-full"}
+        md:translate-x-0 md:sticky md:top-0 md:h-screen md:z-auto md:shrink-0
+      `}
+      >
         {/* Logo */}
         <div className="flex items-center gap-3 px-6 py-5 border-b border-forest-700">
-          <Image src="/images/Logo.png" alt="Rasekh" width={36} height={36} className="rounded-lg" />
+          <Image
+            src="/images/Logo.png"
+            alt="Rasekh"
+            width={36}
+            height={36}
+            className="rounded-lg"
+          />
           <div>
             <p className="font-bold text-beige-200 leading-tight">Rasekh</p>
             <p className="text-xs text-forest-400">Student Portal</p>
@@ -116,11 +140,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <div className="flex items-center gap-3">
               <div className="w-9 h-9 bg-forest-600 rounded-full flex items-center justify-center shrink-0">
                 <span className="text-white font-bold text-sm">
-                  {studentName.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase()}
+                  {studentName
+                    .split(" ")
+                    .map((w) => w[0])
+                    .slice(0, 2)
+                    .join("")
+                    .toUpperCase()}
                 </span>
               </div>
               <div>
-                <p className="text-sm font-medium text-beige-200 leading-tight">{studentName}</p>
+                <p className="text-sm font-medium text-beige-200 leading-tight">
+                  {studentName}
+                </p>
                 <p className="text-xs text-forest-400">Student</p>
               </div>
             </div>
@@ -129,35 +160,63 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* Nav */}
         <nav className="flex-1 px-3 py-4 space-y-1">
-          {navItems.map(item => {
-            const active = pathname === item.href
+          {navItems.map((item) => {
+            const active = pathname === item.href;
             return (
-              <Link key={item.href} href={item.href}
+              <Link
+                key={item.href}
+                href={item.href}
                 onClick={() => setSidebarOpen(false)}
                 className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition ${
-                  active ? 'bg-forest-600 text-white' : 'text-forest-300 hover:bg-forest-800 hover:text-white'
-                }`}>
+                  active
+                    ? "bg-forest-600 text-white"
+                    : "text-forest-300 hover:bg-forest-800 hover:text-white"
+                }`}
+              >
                 {item.icon}
                 {item.label}
               </Link>
-              
-            )
+            );
           })}
         </nav>
 
         {/* Bottom links */}
         <div className="px-3 py-4 border-t border-forest-700 space-y-1">
-          <button onClick={handleSignOut}
-            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-forest-300 hover:bg-forest-800 hover:text-white transition w-full">
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          <button
+            onClick={handleSignOut}
+            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-forest-300 hover:bg-forest-800 hover:text-white transition w-full"
+          >
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"
+              />
             </svg>
             Sign Out
           </button>
-          <Link href="/"
-            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-forest-300 hover:bg-forest-800 hover:text-white transition">
-            <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+          <Link
+            href="/"
+            className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium text-forest-300 hover:bg-forest-800 hover:text-white transition"
+          >
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"
+              />
             </svg>
             View Site
           </Link>
@@ -168,21 +227,37 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top bar */}
         <header className="bg-white border-b border-beige-300 px-6 py-4 flex items-center justify-between sticky top-0 z-10">
-          <button className="md:hidden text-chocolate-700" onClick={() => setSidebarOpen(true)}>
-            <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+          <button
+            className="md:hidden text-chocolate-700"
+            onClick={() => setSidebarOpen(true)}
+          >
+            <svg
+              className="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 6h16M4 12h16M4 18h16"
+              />
             </svg>
           </button>
           <h1 className="text-lg font-semibold text-chocolate-700 hidden md:block">
-            {navItems.find(n => n.href === pathname)?.label ?? 'Dashboard'}
+            {navItems.find((n) => n.href === pathname)?.label ?? "Dashboard"}
           </h1>
-          <span className="text-xs bg-forest-100 text-forest-700 px-3 py-1 rounded-full font-medium">Student</span>
+          <div className="flex items-center gap-3">
+            {userId && <NotificationBell userId={userId} />}
+            <span className="text-xs bg-forest-100 text-forest-700 px-3 py-1 rounded-full font-medium">
+              Student
+            </span>
+          </div>
         </header>
 
-        <main className="flex-1 p-6 md:p-8 overflow-y-auto">
-          {children}
-        </main>
+        <main className="flex-1 p-6 md:p-8 overflow-y-auto">{children}</main>
       </div>
     </div>
-  )
+  );
 }
