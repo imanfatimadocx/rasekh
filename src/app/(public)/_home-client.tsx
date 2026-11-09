@@ -158,46 +158,51 @@ function TestimonialModal({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-8 relative"
+        className="bg-white rounded-2xl shadow-xl max-w-lg w-full relative flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-chocolate-400 hover:text-chocolate-700 transition"
-          aria-label="Close"
-        >
-          <svg
-            className="h-5 w-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
+        {/* Fixed header */}
+        <div className="px-8 pt-8 pb-0 shrink-0">
+          <button
+            onClick={onClose}
+            className="absolute top-4 right-4 text-chocolate-400 hover:text-chocolate-700 transition"
+            aria-label="Close"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M6 18L18 6M6 6l12 12"
-            />
-          </svg>
-        </button>
-
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 bg-forest-100 rounded-full flex items-center justify-center shrink-0">
-            <span className="text-forest-700 font-bold text-sm">
-              {initials}
-            </span>
-          </div>
-          <div>
-            <p className="font-semibold text-chocolate-800 text-sm leading-tight">
-              {name}
-            </p>
-            <p className="text-xs text-chocolate-500 mt-0.5">{course}</p>
+            <svg
+              className="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
+            </svg>
+          </button>
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-11 h-11 bg-forest-100 rounded-full flex items-center justify-center shrink-0">
+              <span className="text-forest-700 font-bold text-sm">
+                {initials}
+              </span>
+            </div>
+            <div>
+              <p className="font-semibold text-chocolate-800 text-sm leading-tight">
+                {name}
+              </p>
+              <p className="text-xs text-chocolate-500 mt-0.5">{course}</p>
+            </div>
           </div>
         </div>
 
-        <blockquote className="text-chocolate-700 text-sm leading-relaxed">
-          &ldquo;{text}&rdquo;
-        </blockquote>
+        {/* Scrollable text */}
+        <div className="px-8 pb-8 overflow-y-auto flex-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-beige-100 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-forest-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-forest-500">
+          <blockquote className="text-chocolate-700 text-sm leading-relaxed">
+            &ldquo;{text}&rdquo;
+          </blockquote>
+        </div>
       </div>
     </div>
   );

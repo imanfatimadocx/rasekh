@@ -19,9 +19,9 @@ const CLIENT_REVIEWS = [
     rating: 5,
   },
   {
-    name: "Fatima",
-    company: "Hunargah",
-    text: "The design and overall performance of the website has been good, and you delivered it on time. Even a month later when I messaged you about an issue I was having running it on my laptop, you resolved that too. A month ago when I first messaged you, I was very stressed. I felt like I couldn't complete the project and that I would never do anything coding-related again. But after you delivered the project, I visited your website and Instagram, and I don't know why, but just seeing your posts gave me hope that In Sha Allah within 2-3 months I will definitely join one of your courses. May Allah bless you with success and barakah in your life 🌸",
+    name: "Imtiaz Ahmad",
+    company: "Pride of Pakistan",
+    text: "An Outstanding Website Transformation – Highly Recommended. Rasekh has done an exceptional job of completely rebuilding the Pride of Pakistan website, www.prideofpakistan.com transforming it into a modern, professional and user-friendly platform while carefully preserving everything we had developed over the years. As someone who does not have an extensive technical background, what impressed me most was Rasekh's patience, professionalism and willingness to explain every stage of the process in a clear and understandable manner. They listened carefully to my requirements, paid exceptional attention to detail and ensured that even the smallest preferences, including the precise colour scheme and overall appearance, were implemented exactly as requested.The finished website www.prideofpakistan.com looks fantastic. It is clean, modern, easy to navigate and works beautifully across mobile phones, tablets and computers. Equally importantly, I now have the confidence and ability to manage and update the website myself.One of the biggest challenges was transferring our website hosting, domain and email services after more than 25 years with our previous provider. Rasekh managed the entire transition professionally and efficiently, ensuring that our valuable content and yearsof hard work were preserved.Throughout the project, Rasekh demonstrated excellent technical expertise, reliability, dedication and a genuine commitment to customer satisfaction.I am extremely pleased with the final result and would wholeheartedly recommend Rasekh to anyone looking for a professional, trustworthy and highly capable web developer. It has been an absolute pleasure working with them.",
     rating: 5,
   },
 ];
@@ -44,18 +44,18 @@ const PROJECTS = [
     link: "https://zameen-par.netlify.app",
   },
   {
-    title: "Hunargah",
+    title: "Pride of Pakistan",
     category: "Full Stack Website",
-    desc: "An AI based comprehensive website to encourage education for underprivileged children in Pakistan, in Urdu and Punjabi.",
-    tags: ["Next.js", "Supabase", "Groq AI"],
-    image: "/images/hunargah.png",
-    link: "https://hunargah.vercel.app",
+    desc: "A full rebuild of prideofpakistan.com, celebrating notable Pakistanis worldwide. Includes a Who Is Who directory, business and product listings, member accounts, a discussion forum, Pride TV and a complete admin panel, plus a hosting, domain and email migration.",
+    tags: ["Next.js", "MySQL", "Prisma", "Tailwind CSS"],
+    image: "/images/prideofpakistan.png",
+    link: "https://prideofpakistan.com",
   },
 ];
 
 const BRANDS = [
   // { name: 'Anhar', logo: '/images/anhar-logo.png' },
-  { name: "Hunargah", logo: "/images/hunargah-logo.png" },
+  { name: "Pride of Pakistan", logo: "/images/logo-forest.png" },
   { name: "The Pickle Shop", logo: "/images/pickleshop-logo.png" },
   { name: "Zameen Par", logo: "/images/logo.jpeg" },
 ];
@@ -96,54 +96,61 @@ function ReviewModal({
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-8 relative"
+        className="bg-white rounded-2xl shadow-xl max-w-lg w-full relative flex flex-col max-h-[90vh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <button
-          onClick={onClose}
-          className="absolute top-4 right-4 text-chocolate-400 hover:text-chocolate-700 transition"
-          aria-label="Close"
-        >
-          <svg
-            className="h-5 w-5"
-            fill="none"
-            viewBox="0 0 24 24"
-            stroke="currentColor"
+        {/* Fixed header */}
+        <div className="px-8 pt-8 pb-0 shrink-0">
+          <button
+            onClick={onClose}
+            className="absolute top-4 right-4 text-chocolate-400 hover:text-chocolate-700 transition"
+            aria-label="Close"
           >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M6 18L18 6M6 6l12 12"
-            />
-          </svg>
-        </button>
-
-        {/* Stars */}
-        <div className="flex gap-1 mb-5">
-          {Array.from({ length: rating }).map((_, i) => (
             <svg
-              key={i}
-              className="h-4 w-4 text-yellow-400"
-              fill="currentColor"
-              viewBox="0 0 20 20"
+              className="h-5 w-5"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
             >
-              <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M6 18L18 6M6 6l12 12"
+              />
             </svg>
-          ))}
+          </button>
+          <div className="flex gap-1 mb-5">
+            {Array.from({ length: rating }).map((_, i) => (
+              <svg
+                key={i}
+                className="h-4 w-4 text-yellow-400"
+                fill="currentColor"
+                viewBox="0 0 20 20"
+              >
+                <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+              </svg>
+            ))}
+          </div>
         </div>
 
-        <p className="text-chocolate-700 text-sm leading-relaxed mb-6">
-          &ldquo;{text}&rdquo;
-        </p>
+        {/* Scrollable text */}
+        <div className="px-8 overflow-y-auto flex-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-track]:bg-beige-100 [&::-webkit-scrollbar-track]:rounded-full [&::-webkit-scrollbar-thumb]:bg-forest-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-forest-500">
+          <p className="text-chocolate-700 text-sm leading-relaxed">
+            &ldquo;{text}&rdquo;
+          </p>
+        </div>
 
-        <div className="flex items-center gap-3 border-t border-beige-200 pt-5">
-          <div className="w-10 h-10 bg-forest-600 rounded-full flex items-center justify-center shrink-0">
-            <span className="text-white font-bold text-sm">{initials}</span>
-          </div>
-          <div>
-            <p className="font-semibold text-chocolate-700 text-sm">{name}</p>
-            <p className="text-xs text-chocolate-500">{company}</p>
+        {/* Fixed footer */}
+        <div className="px-8 pb-8 pt-5 shrink-0">
+          <div className="flex items-center gap-3 border-t border-beige-200 pt-5">
+            <div className="w-10 h-10 bg-forest-600 rounded-full flex items-center justify-center shrink-0">
+              <span className="text-white font-bold text-sm">{initials}</span>
+            </div>
+            <div>
+              <p className="font-semibold text-chocolate-700 text-sm">{name}</p>
+              <p className="text-xs text-chocolate-500">{company}</p>
+            </div>
           </div>
         </div>
       </div>
@@ -238,7 +245,7 @@ function ProjectCard({
             {category}
           </span>
           <h3 className="text-lg font-bold text-chocolate-700 mb-2">{title}</h3>
-          <p className="text-sm text-chocolate-600 leading-relaxed mb-4 flex-1">
+          <p className="text-sm text-chocolate-600 leading-relaxed mb-4 flex-1 line-clamp-3">
             {desc}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -322,7 +329,7 @@ export default function PortfolioPage() {
             </p>
             <div className="w-24 h-1 bg-forest-500 mx-auto mt-4" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-stretch">
             {CLIENT_REVIEWS.map((r) => (
               <ClientReviewCard
                 key={r.name}
@@ -350,7 +357,7 @@ export default function PortfolioPage() {
             </p>
             <div className="w-24 h-1 bg-forest-500 mx-auto mt-4" />
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
             {PROJECTS.map((p) => (
               <ProjectCard key={p.title} {...p} />
             ))}
