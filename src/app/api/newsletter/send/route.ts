@@ -4,15 +4,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { Resend } from "resend";
+import { requireAdmin } from "@/lib/admin-auth";
+import { escapeHtml, safeHttpUrl, siteUrl } from "@/lib/utils";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
 // Your Resend verified "from" address — update to match your domain
 const FROM = "Rasekh <noreply@rasekh.pk>";
 // Base URL for unsubscribe links
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://rasekh.pk";
+const BASE_URL = siteUrl();
 
 export async function POST(req: NextRequest) {
+  // Must be an admin with the "manage newsletters" permission.
+  const auth = await requireAdmin("manage_newsletters");
+  if (!auth.ok) return auth.response;
+
   try {
     const { newsletterId } = (await req.json()) as { newsletterId?: string };
     if (!newsletterId) {
@@ -23,23 +29,6 @@ export async function POST(req: NextRequest) {
     }
 
     const supabase = await createClient();
-
-    // Auth check — must be admin
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (!user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .single();
-
-    if (profile?.role !== "admin") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
 
     // Fetch the newsletter
     const { data: newsletter, error: nlErr } = await supabase
@@ -52,6 +41,14 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         { error: "Newsletter not found" },
         { status: 404 },
+      );
+    }
+
+    // Guard against sending the same issue twice (double click / retry).
+    if (newsletter.sent_at) {
+      return NextResponse.json(
+        { error: "This newsletter has already been sent." },
+        { status: 409 },
       );
     }
 
@@ -101,8 +98,9 @@ export async function POST(req: NextRequest) {
       bodyHtml = "<p>Unable to render content.</p>";
     }
 
-    const coverImg = newsletter.cover_image_url
-      ? `<img src="${newsletter.cover_image_url}" style="width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin-bottom:28px;" alt="" />`
+    const coverUrl = safeHttpUrl(newsletter.cover_image_url);
+    const coverImg = coverUrl
+      ? `<img src="${escapeHtml(coverUrl)}" style="width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin-bottom:28px;" alt="" />`
       : "";
 
     // Send in batches of 50 (Resend limit per batch call)
@@ -112,17 +110,17 @@ export async function POST(req: NextRequest) {
     for (let i = 0; i < subscribers.length; i += BATCH_SIZE) {
       const batch = subscribers.slice(i, i + BATCH_SIZE);
       const emails = batch.map((sub) => {
-        const unsubLink = `${BASE_URL}/api/newsletter/unsubscribe?token=${sub.token}`;
+        const unsubLink = `${BASE_URL}/api/newsletter/unsubscribe?token=${encodeURIComponent(sub.token)}`;
         return {
           from: FROM,
           to: sub.email,
           subject: newsletter.title,
           html: buildEmailHtml({
-            title: newsletter.title,
+            title: escapeHtml(newsletter.title),
             coverImg,
             bodyHtml,
             unsubLink,
-            viewLink: `${BASE_URL}/newsletter/${newsletter.slug}`,
+            viewLink: `${BASE_URL}/newsletter/${encodeURIComponent(newsletter.slug)}`,
           }),
         };
       });
@@ -192,7 +190,7 @@ function buildEmailHtml({
           <td style="padding:0 40px 32px;text-align:center;">
             <a href="${viewLink}"
               style="display:inline-block;background:#2d5a3d;color:#fff;text-decoration:none;font-size:14px;font-family:sans-serif;font-weight:600;padding:12px 28px;border-radius:10px;">
-              Read online →
+              Read online
             </a>
           </td>
         </tr>

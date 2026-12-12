@@ -1,75 +1,51 @@
-// src/app/api/notify/route.ts
-// Called from admin when posting a lecture or announcement.
-// Body: { title, body, type, link? }
+// Called from the admin panel to broadcast an announcement.
+// Body: { title, body, type?, link?, batchId? }
 
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import * as webpush from "web-push";
+import { requireAdmin } from "@/lib/admin-auth";
+import {
+  NOTIFICATION_TYPES,
+  sendNotification,
+  type NotificationType,
+} from "@/lib/notifications";
 
-webpush.setVapidDetails(
-  "mailto:rasekh.pk@gmail.com",
-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-  process.env.VAPID_PRIVATE_KEY!,
-);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export async function POST(req: NextRequest) {
-  const supabase = await createClient();
+  // Only admins may broadcast. Previously any signed-in user could.
+  const auth = await requireAdmin();
+  if (!auth.ok) return auth.response;
 
-  // Auth check — only signed-in admins
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user)
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  let payload: Record<string, unknown>;
+  try {
+    payload = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
 
-  const { title, body, type = "general", link } = await req.json();
-  if (!title || !body) {
+  const { title, body, type, link, batchId } = payload;
+  if (typeof title !== "string" || typeof body !== "string" || !title.trim() || !body.trim()) {
     return NextResponse.json(
       { error: "title and body are required" },
       { status: 400 },
     );
   }
+  if (batchId != null && (typeof batchId !== "string" || !UUID.test(batchId))) {
+    return NextResponse.json({ error: "Invalid batchId" }, { status: 400 });
+  }
 
-  // 1. Insert into notifications table (triggers in-app bell via realtime)
-  const { error: insertError } = await supabase.from("notifications").insert({
+  const result = await sendNotification({
     title,
     body,
-    type,
-    link: link ?? null,
+    type: NOTIFICATION_TYPES.includes(type as NotificationType)
+      ? (type as NotificationType)
+      : "general",
+    link: typeof link === "string" ? link : null,
+    batchId: (batchId as string | null | undefined) ?? null,
   });
-  if (insertError) {
-    return NextResponse.json({ error: insertError.message }, { status: 500 });
+
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: 500 });
   }
-
-  // 2. Send Web Push to all subscriptions
-  const { data: subs } = await supabase
-    .from("push_subscriptions")
-    .select("endpoint, p256dh, auth");
-
-  if (subs && subs.length > 0) {
-    const payload = JSON.stringify({ title, body, link });
-    await Promise.allSettled(
-      subs.map((sub) =>
-        webpush
-          .sendNotification(
-            {
-              endpoint: sub.endpoint,
-              keys: { p256dh: sub.p256dh, auth: sub.auth },
-            },
-            payload,
-          )
-          .catch(async (err) => {
-            // Remove expired/invalid subscriptions (410 Gone)
-            if (err.statusCode === 410) {
-              await supabase
-                .from("push_subscriptions")
-                .delete()
-                .eq("endpoint", sub.endpoint);
-            }
-          }),
-      ),
-    );
-  }
-
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, pushed: result.pushed });
 }

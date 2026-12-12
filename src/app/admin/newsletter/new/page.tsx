@@ -339,7 +339,7 @@ function Toolbar({ editor }: { editor: Editor | null }) {
           active={editor.isActive("link")}
           title="Insert link"
         >
-          🔗
+          Link
         </ToolbarBtn>
         {showLinkInput && (
           <div className="absolute top-9 left-0 bg-white border border-beige-300 rounded-lg shadow-lg p-3 flex gap-2 z-20 w-72">
@@ -368,7 +368,7 @@ function Toolbar({ editor }: { editor: Editor | null }) {
         onClick={() => imageInputRef.current?.click()}
         title="Insert image"
       >
-        🖼
+        Image
       </ToolbarBtn>
       <input
         ref={imageInputRef}
@@ -393,13 +393,13 @@ function Toolbar({ editor }: { editor: Editor | null }) {
         onClick={() => editor.chain().focus().undo().run()}
         title="Undo"
       >
-        ↩
+        Undo
       </ToolbarBtn>
       <ToolbarBtn
         onClick={() => editor.chain().focus().redo().run()}
         title="Redo"
       >
-        ↪
+        Redo
       </ToolbarBtn>
     </div>
   );

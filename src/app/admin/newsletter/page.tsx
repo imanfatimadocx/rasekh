@@ -208,7 +208,7 @@ export default function AdminNewsletterListPage() {
                   </span>
                   {n.sent_at && (
                     <span className="text-xs text-chocolate-400">
-                      ✉ Sent {formatDate(n.sent_at)}
+                      Sent {formatDate(n.sent_at)}
                     </span>
                   )}
                 </div>
@@ -232,7 +232,7 @@ export default function AdminNewsletterListPage() {
                     target="_blank"
                     className="text-xs text-forest-600 hover:text-forest-800 font-medium px-3 py-1.5 rounded-lg border border-forest-200 hover:border-forest-400 transition"
                   >
-                    View ↗
+                    View
                   </Link>
                 )}
                 <Link

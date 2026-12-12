@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { safeHttpUrl } from '@/lib/utils'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import type { Assignment, AssignmentSubmission, Profile } from '@/types'
@@ -140,7 +141,7 @@ export default function AssignmentSubmissionsPage() {
                   <p className="text-xs font-semibold text-chocolate-600 mb-2">Submission</p>
                   <p className="text-sm text-chocolate-700 whitespace-pre-wrap">{sub.content}</p>
                   {/^https?:\/\//.test(sub.content.trim()) && (
-                    <a href={sub.content.trim()} target="_blank" rel="noopener noreferrer"
+                    <a href={safeHttpUrl(sub.content) ?? undefined} target="_blank" rel="noopener noreferrer"
                       className="text-xs text-forest-600 hover:underline mt-1 block">
                       Open link →
                     </a>
@@ -148,9 +149,9 @@ export default function AssignmentSubmissionsPage() {
                 </div>
               )}
               {sub.file_url && (
-                <a href={sub.file_url} target="_blank" rel="noopener noreferrer"
+                <a href={safeHttpUrl(sub.file_url) ?? undefined} target="_blank" rel="noopener noreferrer"
                   className="inline-flex items-center gap-2 text-sm text-forest-600 hover:underline mb-4 font-medium">
-                  📎 View submitted file
+                  View submitted file
                 </a>
               )}
 

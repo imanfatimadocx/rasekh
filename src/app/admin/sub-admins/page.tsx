@@ -23,7 +23,6 @@ interface AdminUser {
 export default function AdminSubAdminsPage() {
   const { isSuperAdmin, loading: roleLoading } = useAdminRole();
   // const { isSuperAdmin, loading: roleLoading } = useAdminRole();
-  console.log("role check:", { isSuperAdmin, roleLoading });
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);

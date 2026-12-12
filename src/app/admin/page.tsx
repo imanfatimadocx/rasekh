@@ -1,4 +1,5 @@
 import { createClient } from '@/lib/supabase/server'
+import SendNotificationForm from '@/components/SendNotificationForm'
 
 async function getStats() {
   const supabase = await createClient()
@@ -59,6 +60,9 @@ export default async function AdminPage() {
           </div>
         ))}
       </div>
+
+      {/* Broadcast an announcement to all students */}
+      <SendNotificationForm defaultType="announcement" />
 
       {/* Recent Contact Submissions */}
       <div className="bg-white rounded-2xl shadow-sm border border-beige-300 overflow-hidden">

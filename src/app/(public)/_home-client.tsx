@@ -93,7 +93,7 @@ const SEED_TESTIMONIALS = [
     id: "s5",
     name: "Hadia Nadeem",
     course: "Programming",
-    text: "Rasekh is a great platform for girls. It's a small yet effective step into the programming world, providing resources at a very reasonable price. It gave me direction and motivated me 💕",
+    text: "Rasekh is a great platform for girls. It's a small yet effective step into the programming world, providing resources at a very reasonable price. It gave me direction and motivated me",
   },
 ];
 

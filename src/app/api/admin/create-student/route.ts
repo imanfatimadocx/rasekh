@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
 import { Resend } from "resend";
+import { requireAdmin } from "@/lib/admin-auth";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { escapeHtml, siteUrl } from "@/lib/utils";
 
 const resend = new Resend(process.env.RESEND_API_KEY);
 
@@ -9,8 +11,10 @@ function welcomeEmailHtml(
   email: string,
   password: string,
 ): string {
-  const loginUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/login`;
-  const firstName = fullName.split(" ")[0];
+  const loginUrl = `${siteUrl()}/login`;
+  const firstName = escapeHtml(fullName.split(" ")[0]);
+  email = escapeHtml(email);
+  password = escapeHtml(password);
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -36,7 +40,7 @@ function welcomeEmailHtml(
           <!-- Body -->
           <tr>
             <td style="padding:40px 40px 0;">
-              <p style="margin:0 0 16px;color:#5c3317;font-size:22px;font-weight:700;">Assalamu Alaikum, ${firstName}! 🌸</p>
+              <p style="margin:0 0 16px;color:#5c3317;font-size:22px;font-weight:700;">Assalamu Alaikum, ${firstName}!</p>
               <p style="margin:0 0 16px;color:#444;font-size:15px;line-height:1.7;">
                 Welcome to <strong style="color:#2d5a1b;">Rasekh</strong> — your account has been created and you're all set to start learning. We're so excited to have you with us!
               </p>
@@ -94,7 +98,7 @@ function welcomeEmailHtml(
             <td style="padding:0 40px 32px;text-align:center;">
               <a href="${loginUrl}"
                 style="display:inline-block;background:#2d5a1b;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 40px;border-radius:10px;letter-spacing:0.3px;">
-                Go to My Dashboard →
+                Go to My Dashboard
               </a>
             </td>
           </tr>
@@ -113,7 +117,7 @@ function welcomeEmailHtml(
                 If you have any questions, reach us on WhatsApp at <strong>03254888192</strong>.
               </p>
               <p style="margin:0;color:#888;font-size:13px;line-height:1.7;">
-                May Allah put barakah in your learning journey. 🌿
+                May Allah put barakah in your learning journey.
               </p>
             </td>
           </tr>
@@ -139,8 +143,17 @@ function welcomeEmailHtml(
 }
 
 export async function POST(req: NextRequest) {
+  // Only admins with the "manage students" permission may create accounts.
+  // (This endpoint used to accept anonymous requests.)
+  const auth = await requireAdmin("manage_students");
+  if (!auth.ok) return auth.response;
+
   try {
-    const { full_name, email, phone, password } = await req.json();
+    const body = await req.json();
+    const full_name = typeof body.full_name === "string" ? body.full_name.trim() : "";
+    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+    const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+    const password = typeof body.password === "string" ? body.password : "";
 
     if (!full_name || !email || !password) {
       return NextResponse.json(
@@ -148,12 +161,20 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
+    if (full_name.length > 120 || phone.length > 30) {
+      return NextResponse.json({ error: "Name or phone is too long." }, { status: 400 });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
+    }
+    if (password.length < 8 || password.length > 72) {
+      return NextResponse.json(
+        { error: "Password must be between 8 and 72 characters." },
+        { status: 400 },
+      );
+    }
 
-    const supabase = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      { auth: { autoRefreshToken: false, persistSession: false } },
-    );
+    const supabase = createAdminClient();
 
     // 1. Create auth user
     const { data: authData, error: authError } =
@@ -169,7 +190,7 @@ export async function POST(req: NextRequest) {
 
     const userId = authData.user.id;
 
-    // 2. Create profile
+    // 2. Create profile (role is always "student" here)
     const { error: profileError } = await supabase.from("profiles").upsert({
       id: userId,
       full_name,
@@ -180,8 +201,9 @@ export async function POST(req: NextRequest) {
 
     if (profileError) {
       await supabase.auth.admin.deleteUser(userId);
+      console.error("create-student profile error:", profileError.message);
       return NextResponse.json(
-        { error: profileError.message },
+        { error: "Could not create the student profile." },
         { status: 500 },
       );
     }
@@ -190,7 +212,7 @@ export async function POST(req: NextRequest) {
     const { error: emailError } = await resend.emails.send({
       from: `Rasekh <noreply@rasekh.pk>`,
       to: email,
-      subject: `Welcome to Rasekh, ${full_name.split(" ")[0]}! 🌸 Your login details inside`,
+      subject: `Welcome to Rasekh, ${full_name.split(" ")[0]}! Your login details inside`,
       html: welcomeEmailHtml(full_name, email, password),
     });
 

@@ -109,7 +109,6 @@ export default function PublicNewsletterIssuePage() {
     return (
       <div className="min-h-screen bg-beige-100 flex items-center justify-center">
         <div className="text-center">
-          <p className="text-6xl mb-4">📭</p>
           <h1 className="text-2xl font-bold text-chocolate-700 mb-2">
             Issue not found
           </h1>

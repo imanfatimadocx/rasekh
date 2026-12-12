@@ -172,7 +172,7 @@ const NAV_ITEMS = [
   {
     label: "Site Settings",
     href: "/admin/settings",
-    permission: null,
+    permission: "manage_site_settings",
     icon: (
       <svg
         className="h-5 w-5"

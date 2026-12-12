@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
+import BatchSessionsTab from "@/components/admin/BatchSessionsTab";
 import type {
   Batch,
   Course,
@@ -14,7 +15,7 @@ import type {
   Enrollment,
 } from "@/types";
 
-type Tab = "students" | "lectures" | "assignments";
+type Tab = "students" | "lectures" | "sessions" | "assignments";
 
 interface EnrollmentWithStudent extends Enrollment {
   student: Profile;
@@ -212,7 +213,7 @@ export default function BatchDetailPage() {
 
       {/* Tabs */}
       <div className="flex gap-2 border-b border-beige-300 pb-0">
-        {(["students", "lectures", "assignments"] as Tab[]).map((t) => (
+        {(["students", "lectures", "sessions", "assignments"] as Tab[]).map((t) => (
           <button
             key={t}
             onClick={() => setTab(t)}
@@ -557,6 +558,9 @@ export default function BatchDetailPage() {
           </div>
         </div>
       )}
+
+      {/* ── SESSIONS TAB ── */}
+      {tab === "sessions" && <BatchSessionsTab batchId={batchId} />}
 
       {/* ── ASSIGNMENTS TAB ── */}
       {tab === "assignments" && (

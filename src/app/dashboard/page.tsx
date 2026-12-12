@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
+import LiveSessions from "@/components/LiveSessions";
 import type {
   Enrollment,
   Batch,
@@ -301,19 +302,29 @@ export default function DashboardPage() {
             />
           </div>
           <p className="text-xs text-forest-400 mt-2">
-            {percent < 100
-              ? `${50 - percent}% remaining to unlock your certificate`
-              : "Course complete! Your certificate is ready."}
+            {certUnlocked
+              ? "Course complete! Your certificate is ready."
+              : "Complete every quiz and assignment to unlock your certificate."}
           </p>
         </div>
       </div>
+
+      {/* Live sessions for every batch the student is enrolled in */}
+      <LiveSessions
+        batches={enrollments.map((e) => ({
+          id: e.batch_id,
+          label: `${e.batch.course.title} - ${e.batch.name}`,
+        }))}
+      />
 
       {/* Certificate banner */}
       {certUnlocked && (
         <div className="bg-yellow-50 border border-yellow-300 rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap">
           <div className="flex items-center gap-4">
             <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center shrink-0">
-              <span className="text-2xl">🎓</span>
+              <svg className="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
+              </svg>
             </div>
             <div>
               <p className="font-bold text-chocolate-700">
@@ -402,7 +413,7 @@ export default function DashboardPage() {
                         )}
                         {lecture.pdf_url && (
                           <span className="text-xs text-chocolate-400">
-                            📄 Notes
+                            Notes
                           </span>
                         )}
                         {lecture.hasQuiz && (
@@ -428,7 +439,7 @@ export default function DashboardPage() {
                           >
                             {lecture.assignmentSubmitted
                               ? "✓ Assignment done"
-                              : "📋 Assignment pending"}
+                              : "Assignment pending"}
                           </span>
                         )}
                       </div>
