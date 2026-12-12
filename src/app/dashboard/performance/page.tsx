@@ -200,7 +200,7 @@ export default function PerformancePage() {
             onClick={handleDownload}
             disabled={certLoading}
             className="bg-beige-400 hover:bg-beige-300 disabled:opacity-60 text-chocolate-700 font-semibold px-8 py-3 rounded-xl transition">
-            {certLoading ? 'Generating...' : '⬇ Download Certificate'}
+            {certLoading ? 'Generating...' : 'Download Certificate'}
           </button>
         </div>
       ) : (

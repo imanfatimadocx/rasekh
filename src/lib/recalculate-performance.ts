@@ -4,7 +4,7 @@ export async function recalculatePerformance(
   supabase: SupabaseClient,
   studentId: string,
   batchId: string
-) {
+): Promise<{ percent: number; certificateUnlocked: boolean } | null> {
   // 1. Get enrollment
   const { data: enrollment } = await supabase
     .from('enrollments')
@@ -13,7 +13,7 @@ export async function recalculatePerformance(
     .eq('batch_id', batchId)
     .single()
 
-  if (!enrollment) return
+  if (!enrollment) return null
 
   // 2. Get all lecture IDs in batch
   const { data: lectures } = await supabase
@@ -21,7 +21,7 @@ export async function recalculatePerformance(
     .select('id')
     .eq('batch_id', batchId)
 
-  if (!lectures || lectures.length === 0) return
+  if (!lectures || lectures.length === 0) return null
   const lectureIds = lectures.map(l => l.id)
   const totalLectures = lectureIds.length
 
@@ -42,7 +42,7 @@ export async function recalculatePerformance(
       ? supabase.from('quiz_submissions').select('quiz_id').eq('student_id', studentId).in('quiz_id', quizIds)
       : Promise.resolve({ data: [] }),
     assignIds.length > 0
-      ? supabase.from('assignment_submissions').select('assignment_id', ).eq('student_id', studentId).in('assignment_id', assignIds).not('grade', 'is', null)
+      ? supabase.from('assignment_submissions').select('assignment_id').eq('student_id', studentId).in('assignment_id', assignIds).not('grade', 'is', null)
       : Promise.resolve({ data: [] }),
   ])
 
@@ -66,13 +66,6 @@ export async function recalculatePerformance(
     ? Math.round((completedItems / totalItems) * 100)
     : 0
 
-  console.log('recalculate:', {
-    totalLectures, totalQuizzes, totalAssignments,
-    submittedQuizzes, gradedAssignments,
-    overallPercent, certificateUnlocked,
-    enrollmentId: enrollment.id,
-  })
-
   // 7. Update performance
   const { error } = await supabase
     .from('performance')
@@ -83,5 +76,9 @@ export async function recalculatePerformance(
     })
     .eq('enrollment_id', enrollment.id)
 
-  if (error) console.error('performance update error:', error)
+  if (error) {
+    console.error('performance update error:', error.message)
+    return null
+  }
+  return { percent: overallPercent, certificateUnlocked }
 }

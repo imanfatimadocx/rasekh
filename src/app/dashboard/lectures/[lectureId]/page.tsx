@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
-import { recalculatePerformance } from '@/lib/recalculate-performance'
+import { safeHttpUrl } from '@/lib/utils'
 import type { Lecture, Quiz, QuizSubmission, Assignment, AssignmentSubmission } from '@/types'
 
 function getEmbedUrl(url: string): string | null {
@@ -87,6 +87,19 @@ export default function LecturePage() {
       // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lectureId])
 
+  // Progress and certificate status are computed on the server.
+  async function refreshPerformance(forBatchId: string) {
+    try {
+      await fetch('/api/recalculate-performance', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ batchId: forBatchId }),
+      })
+    } catch (err) {
+      console.error('performance refresh failed', err)
+    }
+  }
+
   async function submitQuiz() {
     if (!quiz || !userId || !batchId) return
     if (answers.includes(-1)) { alert('Please answer all questions before submitting.'); return }
@@ -112,7 +125,7 @@ export default function LecturePage() {
       return
     }
 
-if (batchId) await recalculatePerformance(supabase, userId, batchId)
+if (batchId) await refreshPerformance(batchId)
 
     setQuizResult(score)
     setQuizSubmitting(false)
@@ -143,9 +156,7 @@ if (batchId) await recalculatePerformance(supabase, userId, batchId)
     const { data } = await supabase.from('assignment_submissions')
       .select('*').eq('assignment_id', assignment.id).eq('student_id', userId).single()
     setAssignSub(data)
-    if (batchId) await recalculatePerformance(supabase, userId, batchId)
-setAssignDone(true)
-setAssignSubmitting(false)
+    if (batchId) await refreshPerformance(batchId)
     setAssignDone(true)
     setAssignSubmitting(false)
   }
@@ -182,15 +193,22 @@ setAssignSubmitting(false)
                 allowFullScreen
               />
             </div>
+          ) : safeHttpUrl(lecture.recording_url) ? (
+            <div className="p-6">
+              <a href={safeHttpUrl(lecture.recording_url)!} target="_blank" rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 bg-forest-600 hover:bg-forest-700 text-white font-medium px-5 py-2.5 rounded-lg text-sm transition">
+                Open recording
+              </a>
+            </div>
           ) : null}
         </div>
       )}
 
       {/* PDF */}
-      {lecture.pdf_url && (
+      {safeHttpUrl(lecture.pdf_url) && (
         <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm">
           <h3 className="font-semibold text-chocolate-700 mb-3">Notes & Resources</h3>
-          <a href={lecture.pdf_url} target="_blank" rel="noopener noreferrer"
+          <a href={safeHttpUrl(lecture.pdf_url)!} target="_blank" rel="noopener noreferrer"
             className="inline-flex items-center gap-2 bg-forest-600 hover:bg-forest-700 text-white font-medium px-5 py-2.5 rounded-lg text-sm transition">
             Open PDF / Notes
           </a>

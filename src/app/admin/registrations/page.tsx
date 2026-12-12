@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { safeHttpUrl } from "@/lib/utils";
 
 type Registration = {
   id: string;
@@ -261,6 +262,32 @@ export default function RegistrationsPage() {
     return registrations.filter((r) => r.form_type === key && !r.is_waitlist)
       .length;
   };
+
+  // Receipts and ID proofs live in a private bucket. Newer rows store the
+  // storage path; older rows store the old public URL, so handle both and open
+  // the file through a short-lived signed URL.
+  async function openStoredFile(value: string) {
+    const marker = "/registrations/";
+    const isUrl = /^https?:\/\//i.test(value);
+    const idx = value.indexOf(marker);
+    const path =
+      isUrl && idx !== -1
+        ? decodeURIComponent(value.slice(idx + marker.length).split("?")[0])
+        : value;
+
+    const win = window.open("about:blank", "_blank");
+    const { data } = await supabase.storage
+      .from("registrations")
+      .createSignedUrl(path, 300);
+    const target = data?.signedUrl ?? (isUrl ? safeHttpUrl(value) : null);
+    if (!target || !win) {
+      win?.close();
+      alert("Could not open this file.");
+      return;
+    }
+    win.opener = null;
+    win.location.href = target;
+  }
 
   function copyColumn(col: ColKey) {
     const values = filtered
@@ -543,7 +570,7 @@ export default function RegistrationsPage() {
                             </span>
                           ) : reg.can_afford === "no" ? (
                             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-amber-100 text-amber-700">
-                              🎓 Free Slot
+                              Free Slot
                             </span>
                           ) : (
                             <span className="text-xs text-chocolate-400">
@@ -649,14 +676,13 @@ export default function RegistrationsPage() {
                                 <p className="text-xs font-semibold text-chocolate-500 mb-1">
                                   Payment Receipt
                                 </p>
-                                <a
-                                  href={reg.receipt_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
+                                <button
+                                  type="button"
+                                  onClick={() => openStoredFile(reg.receipt_url!)}
                                   className="inline-flex items-center gap-1.5 text-xs bg-forest-600 text-white px-3 py-1.5 rounded-lg hover:bg-forest-700 transition"
                                 >
-                                  📄 View Receipt
-                                </a>
+                                  View Receipt
+                                </button>
                               </div>
                             )}
                             {reg.id_proof_url && (
@@ -664,14 +690,13 @@ export default function RegistrationsPage() {
                                 <p className="text-xs font-semibold text-chocolate-500 mb-1">
                                   B-Form / Smart Card
                                 </p>
-                                <a
-                                  href={reg.id_proof_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
+                                <button
+                                  type="button"
+                                  onClick={() => openStoredFile(reg.id_proof_url!)}
                                   className="inline-flex items-center gap-1.5 text-xs bg-chocolate-600 text-white px-3 py-1.5 rounded-lg hover:bg-chocolate-700 transition"
                                 >
-                                  🪪 View ID Proof
-                                </a>
+                                  View ID Proof
+                                </button>
                               </div>
                             )}
                             {reg.can_afford === "no" && (

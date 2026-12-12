@@ -1,5 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
+import { safeHttpUrl } from '@/lib/utils'
 import { useParams, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase/client'
 import Link from 'next/link'
@@ -182,11 +183,11 @@ export default function StudentProgressPage() {
                 </p>
                 <div className="flex gap-2">
                   {lecture.recording_url && (
-                    <a href={lecture.recording_url} target="_blank" rel="noopener noreferrer"
+                    <a href={safeHttpUrl(lecture.recording_url) ?? undefined} target="_blank" rel="noopener noreferrer"
                       className="text-xs text-forest-600 hover:underline"> Recording</a>
                   )}
                   {lecture.pdf_url && (
-                    <a href={lecture.pdf_url} target="_blank" rel="noopener noreferrer"
+                    <a href={safeHttpUrl(lecture.pdf_url) ?? undefined} target="_blank" rel="noopener noreferrer"
                       className="text-xs text-forest-600 hover:underline"> PDF</a>
                   )}
                 </div>

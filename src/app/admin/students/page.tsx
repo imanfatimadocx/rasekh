@@ -4,21 +4,33 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { Profile } from "@/types";
 
+// Uses the browser's cryptographically secure generator (not Math.random).
+function randomInt(max: number): number {
+  const limit = Math.floor(0x100000000 / max) * max;
+  const buf = new Uint32Array(1);
+  do {
+    crypto.getRandomValues(buf);
+  } while (buf[0] >= limit);
+  return buf[0] % max;
+}
+
 function generatePassword(): string {
   const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
   const lower = "abcdefghjkmnpqrstuvwxyz";
   const digits = "23456789";
   const special = "@#$!%&";
   const all = upper + lower + digits + special;
-  let pwd = [
-    upper[Math.floor(Math.random() * upper.length)],
-    lower[Math.floor(Math.random() * lower.length)],
-    digits[Math.floor(Math.random() * digits.length)],
-    special[Math.floor(Math.random() * special.length)],
-  ];
-  for (let i = 0; i < 8; i++)
-    pwd.push(all[Math.floor(Math.random() * all.length)]);
-  return pwd.sort(() => Math.random() - 0.5).join("");
+  const pick = (set: string) => set[randomInt(set.length)];
+
+  const pwd = [pick(upper), pick(lower), pick(digits), pick(special)];
+  for (let i = 0; i < 8; i++) pwd.push(pick(all));
+
+  // Fisher-Yates shuffle
+  for (let i = pwd.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1);
+    [pwd[i], pwd[j]] = [pwd[j], pwd[i]];
+  }
+  return pwd.join("");
 }
 
 export default function AdminStudentsPage() {
@@ -243,7 +255,7 @@ export default function AdminStudentsPage() {
                 Cancel
               </button>
               <p className="text-xs text-chocolate-400 ml-2">
-                📧 Login credentials will be sent to the student&apos;s email
+                Login credentials will be sent to the student&apos;s email
                 automatically.
               </p>
             </div>

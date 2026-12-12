@@ -28,7 +28,7 @@ export default function RootLayout({
       <body
         className={`${questrial.variable} font-sans bg-beige-100 text-chocolate-500`}
       >
-        <ServiceWorkerRegister /> {/* ← add this */}
+        <ServiceWorkerRegister />
         {children}
       </body>
     </html>

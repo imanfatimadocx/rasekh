@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { safeHttpUrl } from "@/lib/utils";
 
 export type ModalCourseKey =
   | "workshop"
@@ -58,7 +59,7 @@ function FileUploadZone({
       />
       {file ? (
         <div className="space-y-1">
-          <p className="text-sm font-medium text-forest-700">✓ {file.name}</p>
+          <p className="text-sm font-medium text-forest-700">{file.name}</p>
           <p className="text-xs text-forest-500">Click to change</p>
         </div>
       ) : (
@@ -198,13 +199,30 @@ export default function RegistrationModal({
       ? `₨${baseFee.toLocaleString()} (under 16 rate)`
       : `₨${fee.toLocaleString()}`;
 
-  async function uploadFile(file: File, path: string): Promise<string> {
+  // Uploads go to a random, unguessable path and never overwrite an existing
+  // file. The storage PATH is saved (not a public URL); admins open the file
+  // through a short-lived signed URL on the Registrations page.
+  async function uploadFile(
+    file: File,
+    folder: "receipts" | "id-proofs",
+  ): Promise<string> {
+    const EXT_BY_TYPE: Record<string, string> = {
+      "image/jpeg": "jpg",
+      "image/png": "png",
+      "image/webp": "webp",
+      "application/pdf": "pdf",
+    };
+    const ext = EXT_BY_TYPE[file.type];
+    if (!ext) throw new Error("Please upload a JPG, PNG, WebP or PDF file.");
+    if (file.size > 5 * 1024 * 1024) {
+      throw new Error("That file is too large. The limit is 5 MB.");
+    }
+    const path = `${folder}/${courseKey}-${crypto.randomUUID()}.${ext}`;
     const { error } = await supabase.storage
       .from("registrations")
-      .upload(path, file, { upsert: true });
-    if (error) throw new Error(error.message);
-    const { data } = supabase.storage.from("registrations").getPublicUrl(path);
-    return data.publicUrl;
+      .upload(path, file, { upsert: false, contentType: file.type });
+    if (error) throw new Error("Upload failed. Please try again.");
+    return path;
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -215,7 +233,6 @@ export default function RegistrationModal({
     try {
       let receipt_url: string | null = null;
       let id_proof_url: string | null = null;
-      const ts = String(performance.now()).replace(".", "");
 
       // Upload receipt for paid path
       if (!isWaitlist && !isWorkshop && form.can_afford === "yes") {
@@ -224,11 +241,7 @@ export default function RegistrationModal({
           setStatus("error");
           return;
         }
-        const ext = receiptFile.name.split(".").pop();
-        receipt_url = await uploadFile(
-          receiptFile,
-          `receipts/${courseKey}-${ts}.${ext}`,
-        );
+        receipt_url = await uploadFile(receiptFile, "receipts");
 
         // B-Form only for beginner under 16
         if (isBeginner && form.age_group === "under_16") {
@@ -237,11 +250,7 @@ export default function RegistrationModal({
             setStatus("error");
             return;
           }
-          const idExt = idFile.name.split(".").pop();
-          id_proof_url = await uploadFile(
-            idFile,
-            `id-proofs/${courseKey}-${ts}.${idExt}`,
-          );
+          id_proof_url = await uploadFile(idFile, "id-proofs");
         }
       }
 
@@ -399,18 +408,18 @@ export default function RegistrationModal({
                   : "Registration received!"}
             </p>
             {isWorkshop ? (
-              workshopLink ? (
+              safeHttpUrl(workshopLink) ? (
                 <div className="mt-3 space-y-3">
                   <p className="text-sm text-chocolate-600">
                     Join the WhatsApp group for this session:
                   </p>
                   <a
-                    href={workshopLink}
+                    href={safeHttpUrl(workshopLink) ?? undefined}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-2 bg-forest-600 hover:bg-forest-700 text-white font-semibold px-6 py-2.5 rounded-xl transition text-sm"
                   >
-                    Join WhatsApp Group →
+                    Join WhatsApp Group
                   </a>
                 </div>
               ) : (
@@ -750,7 +759,7 @@ export default function RegistrationModal({
                           id="receipt-upload"
                           file={receiptFile}
                           onFile={setReceiptFile}
-                          accept="image/*,application/pdf"
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
                           label="Upload payment screenshot"
                           hint="JPG, PNG, or PDF · Max 10 MB"
                         />
@@ -772,7 +781,7 @@ export default function RegistrationModal({
                           id="id-upload"
                           file={idFile}
                           onFile={setIdFile}
-                          accept="image/*,application/pdf"
+                          accept="image/jpeg,image/png,image/webp,application/pdf"
                           label="Upload B-Form or Smart Card"
                           hint="JPG, PNG, or PDF · Max 10 MB"
                         />

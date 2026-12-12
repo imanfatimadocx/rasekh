@@ -1,5 +1,5 @@
 // src/components/admin/SendNotificationForm.tsx
-// Add this to the admin dashboard — lectures upload page, announcements, etc.
+// Broadcast an announcement to every student from the admin overview page.
 "use client";
 
 import { useState } from "react";
@@ -62,9 +62,9 @@ export default function SendNotificationForm({
               onChange={(e) => set("type", e.target.value)}
               className="w-full px-3 py-2 rounded-xl border border-beige-200 bg-beige-50 text-sm text-chocolate-700 focus:outline-none focus:ring-2 focus:ring-forest-400"
             >
-              <option value="lecture">🎓 New Lecture</option>
-              <option value="announcement">📢 Announcement</option>
-              <option value="general">🔔 General</option>
+              <option value="lecture">New Lecture</option>
+              <option value="announcement">Announcement</option>
+              <option value="general">General</option>
             </select>
           </div>
           <div>
@@ -76,7 +76,7 @@ export default function SendNotificationForm({
               type="text"
               value={form.link}
               onChange={(e) => set("link", e.target.value)}
-              placeholder="/dashboard/lectures"
+              placeholder="/dashboard"
               className="w-full px-3 py-2 rounded-xl border border-beige-200 bg-beige-50 text-sm text-chocolate-700 focus:outline-none focus:ring-2 focus:ring-forest-400"
             />
           </div>
@@ -118,7 +118,7 @@ export default function SendNotificationForm({
           {status === "loading"
             ? "Sending…"
             : status === "success"
-              ? "✓ Sent!"
+              ? "Sent"
               : "Send to All Students"}
         </button>
         {status === "error" && (

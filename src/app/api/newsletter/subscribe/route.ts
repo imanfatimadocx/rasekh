@@ -1,25 +1,31 @@
 // app/api/newsletter/subscribe/route.ts
 
 import { NextRequest, NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(req: NextRequest) {
   try {
     const { email } = (await req.json()) as { email?: string };
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (
+      typeof email !== "string" ||
+      email.length > 254 ||
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+    ) {
       return NextResponse.json(
         { error: "Valid email required" },
         { status: 400 },
       );
     }
 
-    const supabase = await createClient();
+    // Public endpoint: the service role is used on purpose and only for this
+    // one validated upsert (visitors have no database access of their own).
+    const supabase = createAdminClient();
 
     // Upsert: if already subscribed, re-activate (clear unsubscribed_at)
     const { error } = await supabase
       .from("newsletter_subscribers")
       .upsert(
-        { email, unsubscribed_at: null },
+        { email: email.trim(), unsubscribed_at: null },
         { onConflict: "email", ignoreDuplicates: false },
       );
 
