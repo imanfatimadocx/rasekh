@@ -1,0 +1,3477 @@
+From a0d8d5fcfcc69c0d46831d57ce4a3d04ff606510 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 12 Dec 2026 10:50:03 +0000
+Subject: [PATCH] Add per-batch session links with notifications; security and
+ cleanup pass
+
+Features
+- Admin "Sessions" tab per batch: add/edit/delete live-session meeting links.
+  Adding a link (or changing its link/time) notifies students enrolled in that
+  batch via the in-app bell and Web Push.
+- Student dashboard "Live Sessions" card with join buttons.
+- Notifications can be targeted to a batch; reads are marked atomically.
+- Remove all emoji from the web app.
+
+Security fixes
+- /api/admin/create-student required no auth: now admin + manage_students.
+- /api/notify let any signed-in user broadcast: now admin only.
+- Newsletter send checks manage_newsletters, escapes HTML, blocks double sends.
+- Server Supabase client used the service role key as its fallback; it now uses
+  the anon key and a separate admin client is used only after authorization.
+- Sub-admin section permissions are enforced in the proxy, not just hidden.
+- Registration uploads: unguessable paths, no overwrite, type/size limits,
+  private bucket + signed URLs for admins (ID proofs of minors were public).
+- Performance recalculation moved server-side and requires auth; grading page
+  was calling it with the wrong payload.
+- Unsubscribe now needs a confirming POST; password generator uses CSPRNG;
+  URLs from the database are validated before use in href; security headers.
+- supabase/migrations: RLS for sessions, notifications, client leads, profile
+  privilege guard, registration storage.
+
+Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01Bm2dHSGQA3KayUUAWSh2Cp
+---
+ next.config.ts                                |  28 +-
+ public/page.tsx                               |   0
+ public/sw.js                                  |  39 +-
+ src/app/(public)/_home-client.tsx             |   2 +-
+ src/app/(public)/newsletter/[slug]/page.tsx   |   1 -
+ .../(public)/services/_services-client.tsx    |   2 +-
+ .../admin/assignments/[assignmentId]/page.tsx |   7 +-
+ src/app/admin/batches/[batchId]/page.tsx      |   8 +-
+ src/app/admin/layout.tsx                      |   2 +-
+ src/app/admin/newsletter/[id]/edit/page.tsx   |   8 +-
+ src/app/admin/newsletter/new/page.tsx         |   8 +-
+ src/app/admin/newsletter/page.tsx             |   4 +-
+ src/app/admin/page.tsx                        |   4 +
+ src/app/admin/registrations/page.tsx          |  51 ++-
+ .../students/[studentId]/progress/page.tsx    |   5 +-
+ src/app/admin/students/page.tsx               |  32 +-
+ src/app/admin/sub-admins/page.tsx             |   1 -
+ src/app/api/admin/batch-sessions/route.ts     | 211 ++++++++++
+ src/app/api/admin/create-student/route.ts     |  52 ++-
+ .../admin/recalculate-performance/route.ts    |  90 -----
+ src/app/api/newsletter/send/route.ts          |  46 ++-
+ src/app/api/newsletter/subscribe/route.ts     |  14 +-
+ src/app/api/newsletter/unsubscribe/route.ts   |  88 +++--
+ src/app/api/notify/route.ts                   |  90 ++---
+ src/app/api/recalculate-performance/route.ts  | 197 ++++-----
+ .../dashboard/lectures/[lectureId]/page.tsx   |  32 +-
+ src/app/dashboard/page.tsx                    |  23 +-
+ src/app/dashboard/performance/page.tsx        |   2 +-
+ src/app/layout.tsx                            |   2 +-
+ src/components/LiveSessions.tsx               | 173 ++++++++
+ src/components/NotificationBell.tsx           |  63 +--
+ src/components/RegistrationModal.tsx          |  53 +--
+ src/components/SendNotificationForm.tsx       |  12 +-
+ src/components/admin/BatchSessionsTab.tsx     | 373 ++++++++++++++++++
+ src/lib/admin-auth.ts                         |  73 ++++
+ src/lib/notifications.ts                      | 129 ++++++
+ src/lib/recalculate-performance.ts            |  21 +-
+ src/lib/supabase/admin.ts                     |  17 +
+ src/lib/supabase/server.ts                    |  12 +-
+ src/lib/utils.ts                              |  49 +++
+ src/proxy.ts                                  |  37 +-
+ supabase/README.md                            |  23 ++
+ .../001_batch_sessions_and_access_control.sql | 241 +++++++++++
+ .../002_make_registrations_bucket_private.sql |   8 +
+ .../003_lock_down_performance_OPTIONAL.sql    |  38 ++
+ 45 files changed, 1879 insertions(+), 492 deletions(-)
+ delete mode 100644 public/page.tsx
+ create mode 100644 src/app/api/admin/batch-sessions/route.ts
+ delete mode 100644 src/app/api/admin/recalculate-performance/route.ts
+ create mode 100644 src/components/LiveSessions.tsx
+ create mode 100644 src/components/admin/BatchSessionsTab.tsx
+ create mode 100644 src/lib/admin-auth.ts
+ create mode 100644 src/lib/notifications.ts
+ create mode 100644 src/lib/supabase/admin.ts
+ create mode 100644 supabase/README.md
+ create mode 100644 supabase/migrations/001_batch_sessions_and_access_control.sql
+ create mode 100644 supabase/migrations/002_make_registrations_bucket_private.sql
+ create mode 100644 supabase/migrations/003_lock_down_performance_OPTIONAL.sql
+
+diff --git a/next.config.ts b/next.config.ts
+index e9ffa30..9b94c0e 100644
+--- a/next.config.ts
++++ b/next.config.ts
+@@ -1,7 +1,33 @@
+ import type { NextConfig } from "next";
+ 
++const securityHeaders = [
++  { key: "X-Content-Type-Options", value: "nosniff" },
++  { key: "X-Frame-Options", value: "SAMEORIGIN" },
++  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
++  {
++    key: "Permissions-Policy",
++    value: "camera=(), microphone=(), geolocation=()",
++  },
++  {
++    key: "Strict-Transport-Security",
++    value: "max-age=63072000; includeSubDomains",
++  },
++];
++
+ const nextConfig: NextConfig = {
+-  /* config options here */
++  poweredByHeader: false,
++  async headers() {
++    return [
++      { source: "/:path*", headers: securityHeaders },
++      // Let browsers pick up service worker updates immediately.
++      {
++        source: "/sw.js",
++        headers: [
++          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
++        ],
++      },
++    ];
++  },
+ };
+ 
+ export default nextConfig;
+diff --git a/public/page.tsx b/public/page.tsx
+deleted file mode 100644
+index e69de29..0000000
+diff --git a/public/sw.js b/public/sw.js
+index 7d88283..7dab2c8 100644
+--- a/public/sw.js
++++ b/public/sw.js
+@@ -1,32 +1,45 @@
+-// public/sw.js  — copy this file to your /public folder
++// Service worker: shows browser push notifications sent from the admin panel.
+ 
+ self.addEventListener("push", (event) => {
+-  const data = event.data?.json() ?? {};
++  let data = {};
++  try {
++    data = event.data ? event.data.json() : {};
++  } catch {
++    data = {};
++  }
++  // Only same-site relative links are honoured.
++  const link =
++    typeof data.link === "string" &&
++    data.link.startsWith("/") &&
++    !data.link.startsWith("//")
++      ? data.link
++      : "/dashboard";
++
+   event.waitUntil(
+-    self.registration.showNotification(data.title ?? "Rasekh", {
+-      body: data.body ?? "",
+-      icon: "/images/rasekh-icon.png", // update to your actual icon path
+-      badge: "/images/rasekh-badge.png", // 96x96 monochrome, optional
+-      data: { link: data.link ?? "/" },
++    self.registration.showNotification(data.title || "Rasekh", {
++      body: data.body || "",
++      icon: "/images/Logo.png",
++      badge: "/images/Logo.png",
++      data: { link },
+     }),
+   );
+ });
+ 
+ self.addEventListener("notificationclick", (event) => {
+   event.notification.close();
+-  const link = event.notification.data?.link ?? "/";
++  const link = (event.notification.data && event.notification.data.link) || "/dashboard";
++  const target = new URL(link, self.location.origin).href;
++
+   event.waitUntil(
+     clients
+       .matchAll({ type: "window", includeUncontrolled: true })
+       .then((windowClients) => {
+         for (const client of windowClients) {
+-          if (client.url.includes(self.location.origin) && "focus" in client) {
+-            client.focus();
+-            client.navigate(link);
+-            return;
++          if (new URL(client.url).origin === self.location.origin && "focus" in client) {
++            return client.focus().then(() => client.navigate(target));
+           }
+         }
+-        if (clients.openWindow) return clients.openWindow(link);
++        if (clients.openWindow) return clients.openWindow(target);
+       }),
+   );
+ });
+diff --git a/src/app/(public)/_home-client.tsx b/src/app/(public)/_home-client.tsx
+index f2dc568..3d64839 100644
+--- a/src/app/(public)/_home-client.tsx
++++ b/src/app/(public)/_home-client.tsx
+@@ -93,7 +93,7 @@ const SEED_TESTIMONIALS = [
+     id: "s5",
+     name: "Hadia Nadeem",
+     course: "Programming",
+-    text: "Rasekh is a great platform for girls. It's a small yet effective step into the programming world, providing resources at a very reasonable price. It gave me direction and motivated me 💕",
++    text: "Rasekh is a great platform for girls. It's a small yet effective step into the programming world, providing resources at a very reasonable price. It gave me direction and motivated me",
+   },
+ ];
+ 
+diff --git a/src/app/(public)/newsletter/[slug]/page.tsx b/src/app/(public)/newsletter/[slug]/page.tsx
+index ae7fd1d..6c1bb4a 100644
+--- a/src/app/(public)/newsletter/[slug]/page.tsx
++++ b/src/app/(public)/newsletter/[slug]/page.tsx
+@@ -109,7 +109,6 @@ export default function PublicNewsletterIssuePage() {
+     return (
+       <div className="min-h-screen bg-beige-100 flex items-center justify-center">
+         <div className="text-center">
+-          <p className="text-6xl mb-4">📭</p>
+           <h1 className="text-2xl font-bold text-chocolate-700 mb-2">
+             Issue not found
+           </h1>
+diff --git a/src/app/(public)/services/_services-client.tsx b/src/app/(public)/services/_services-client.tsx
+index 78e17c1..516716f 100644
+--- a/src/app/(public)/services/_services-client.tsx
++++ b/src/app/(public)/services/_services-client.tsx
+@@ -300,7 +300,7 @@ function BeginnerCard({ course, onRegister }: { course: BeginnerData; onRegister
+ 
+         {course.freeSlots && (
+           <div className="mt-3 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
+-            🎓 Limited free slots available for students who qualify
++            Limited free slots available for students who qualify
+           </div>
+         )}
+       </div>
+diff --git a/src/app/admin/assignments/[assignmentId]/page.tsx b/src/app/admin/assignments/[assignmentId]/page.tsx
+index 40d770c..3660b1d 100644
+--- a/src/app/admin/assignments/[assignmentId]/page.tsx
++++ b/src/app/admin/assignments/[assignmentId]/page.tsx
+@@ -1,6 +1,7 @@
+ 'use client'
+ 
+ import { useEffect, useRef, useState } from 'react'
++import { safeHttpUrl } from '@/lib/utils'
+ import { useParams } from 'next/navigation'
+ import { createClient } from '@/lib/supabase/client'
+ import type { Assignment, AssignmentSubmission, Profile } from '@/types'
+@@ -140,7 +141,7 @@ export default function AssignmentSubmissionsPage() {
+                   <p className="text-xs font-semibold text-chocolate-600 mb-2">Submission</p>
+                   <p className="text-sm text-chocolate-700 whitespace-pre-wrap">{sub.content}</p>
+                   {/^https?:\/\//.test(sub.content.trim()) && (
+-                    <a href={sub.content.trim()} target="_blank" rel="noopener noreferrer"
++                    <a href={safeHttpUrl(sub.content) ?? undefined} target="_blank" rel="noopener noreferrer"
+                       className="text-xs text-forest-600 hover:underline mt-1 block">
+                       Open link →
+                     </a>
+@@ -148,9 +149,9 @@ export default function AssignmentSubmissionsPage() {
+                 </div>
+               )}
+               {sub.file_url && (
+-                <a href={sub.file_url} target="_blank" rel="noopener noreferrer"
++                <a href={safeHttpUrl(sub.file_url) ?? undefined} target="_blank" rel="noopener noreferrer"
+                   className="inline-flex items-center gap-2 text-sm text-forest-600 hover:underline mb-4 font-medium">
+-                  📎 View submitted file
++                  View submitted file
+                 </a>
+               )}
+ 
+diff --git a/src/app/admin/batches/[batchId]/page.tsx b/src/app/admin/batches/[batchId]/page.tsx
+index f485cda..703b542 100644
+--- a/src/app/admin/batches/[batchId]/page.tsx
++++ b/src/app/admin/batches/[batchId]/page.tsx
+@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
+ import { useParams } from "next/navigation";
+ import { createClient } from "@/lib/supabase/client";
+ import Link from "next/link";
++import BatchSessionsTab from "@/components/admin/BatchSessionsTab";
+ import type {
+   Batch,
+   Course,
+@@ -14,7 +15,7 @@ import type {
+   Enrollment,
+ } from "@/types";
+ 
+-type Tab = "students" | "lectures" | "assignments";
++type Tab = "students" | "lectures" | "sessions" | "assignments";
+ 
+ interface EnrollmentWithStudent extends Enrollment {
+   student: Profile;
+@@ -212,7 +213,7 @@ export default function BatchDetailPage() {
+ 
+       {/* Tabs */}
+       <div className="flex gap-2 border-b border-beige-300 pb-0">
+-        {(["students", "lectures", "assignments"] as Tab[]).map((t) => (
++        {(["students", "lectures", "sessions", "assignments"] as Tab[]).map((t) => (
+           <button
+             key={t}
+             onClick={() => setTab(t)}
+@@ -558,6 +559,9 @@ export default function BatchDetailPage() {
+         </div>
+       )}
+ 
++      {/* ── SESSIONS TAB ── */}
++      {tab === "sessions" && <BatchSessionsTab batchId={batchId} />}
++
+       {/* ── ASSIGNMENTS TAB ── */}
+       {tab === "assignments" && (
+         <div className="space-y-4">
+diff --git a/src/app/admin/layout.tsx b/src/app/admin/layout.tsx
+index a7c6c4d..3eac982 100644
+--- a/src/app/admin/layout.tsx
++++ b/src/app/admin/layout.tsx
+@@ -172,7 +172,7 @@ const NAV_ITEMS = [
+   {
+     label: "Site Settings",
+     href: "/admin/settings",
+-    permission: null,
++    permission: "manage_site_settings",
+     icon: (
+       <svg
+         className="h-5 w-5"
+diff --git a/src/app/admin/newsletter/[id]/edit/page.tsx b/src/app/admin/newsletter/[id]/edit/page.tsx
+index cf42259..e5b42e7 100644
+--- a/src/app/admin/newsletter/[id]/edit/page.tsx
++++ b/src/app/admin/newsletter/[id]/edit/page.tsx
+@@ -339,7 +339,7 @@ function Toolbar({ editor }: { editor: Editor | null }) {
+           active={editor.isActive("link")}
+           title="Insert link"
+         >
+-          🔗
++          Link
+         </ToolbarBtn>
+         {showLinkInput && (
+           <div className="absolute top-9 left-0 bg-white border border-beige-300 rounded-lg shadow-lg p-3 flex gap-2 z-20 w-72">
+@@ -368,7 +368,7 @@ function Toolbar({ editor }: { editor: Editor | null }) {
+         onClick={() => imageInputRef.current?.click()}
+         title="Insert image"
+       >
+-        🖼
++        Image
+       </ToolbarBtn>
+       <input
+         ref={imageInputRef}
+@@ -393,13 +393,13 @@ function Toolbar({ editor }: { editor: Editor | null }) {
+         onClick={() => editor.chain().focus().undo().run()}
+         title="Undo"
+       >
+-        ↩
++        Undo
+       </ToolbarBtn>
+       <ToolbarBtn
+         onClick={() => editor.chain().focus().redo().run()}
+         title="Redo"
+       >
+-        ↪
++        Redo
+       </ToolbarBtn>
+     </div>
+   );
+diff --git a/src/app/admin/newsletter/new/page.tsx b/src/app/admin/newsletter/new/page.tsx
+index cf42259..e5b42e7 100644
+--- a/src/app/admin/newsletter/new/page.tsx
++++ b/src/app/admin/newsletter/new/page.tsx
+@@ -339,7 +339,7 @@ function Toolbar({ editor }: { editor: Editor | null }) {
+           active={editor.isActive("link")}
+           title="Insert link"
+         >
+-          🔗
++          Link
+         </ToolbarBtn>
+         {showLinkInput && (
+           <div className="absolute top-9 left-0 bg-white border border-beige-300 rounded-lg shadow-lg p-3 flex gap-2 z-20 w-72">
+@@ -368,7 +368,7 @@ function Toolbar({ editor }: { editor: Editor | null }) {
+         onClick={() => imageInputRef.current?.click()}
+         title="Insert image"
+       >
+-        🖼
++        Image
+       </ToolbarBtn>
+       <input
+         ref={imageInputRef}
+@@ -393,13 +393,13 @@ function Toolbar({ editor }: { editor: Editor | null }) {
+         onClick={() => editor.chain().focus().undo().run()}
+         title="Undo"
+       >
+-        ↩
++        Undo
+       </ToolbarBtn>
+       <ToolbarBtn
+         onClick={() => editor.chain().focus().redo().run()}
+         title="Redo"
+       >
+-        ↪
++        Redo
+       </ToolbarBtn>
+     </div>
+   );
+diff --git a/src/app/admin/newsletter/page.tsx b/src/app/admin/newsletter/page.tsx
+index a710e5c..ce41be6 100644
+--- a/src/app/admin/newsletter/page.tsx
++++ b/src/app/admin/newsletter/page.tsx
+@@ -208,7 +208,7 @@ export default function AdminNewsletterListPage() {
+                   </span>
+                   {n.sent_at && (
+                     <span className="text-xs text-chocolate-400">
+-                      ✉ Sent {formatDate(n.sent_at)}
++                      Sent {formatDate(n.sent_at)}
+                     </span>
+                   )}
+                 </div>
+@@ -232,7 +232,7 @@ export default function AdminNewsletterListPage() {
+                     target="_blank"
+                     className="text-xs text-forest-600 hover:text-forest-800 font-medium px-3 py-1.5 rounded-lg border border-forest-200 hover:border-forest-400 transition"
+                   >
+-                    View ↗
++                    View
+                   </Link>
+                 )}
+                 <Link
+diff --git a/src/app/admin/page.tsx b/src/app/admin/page.tsx
+index 1bcc9b9..7fe6f62 100644
+--- a/src/app/admin/page.tsx
++++ b/src/app/admin/page.tsx
+@@ -1,4 +1,5 @@
+ import { createClient } from '@/lib/supabase/server'
++import SendNotificationForm from '@/components/SendNotificationForm'
+ 
+ async function getStats() {
+   const supabase = await createClient()
+@@ -60,6 +61,9 @@ export default async function AdminPage() {
+         ))}
+       </div>
+ 
++      {/* Broadcast an announcement to all students */}
++      <SendNotificationForm defaultType="announcement" />
++
+       {/* Recent Contact Submissions */}
+       <div className="bg-white rounded-2xl shadow-sm border border-beige-300 overflow-hidden">
+         <div className="px-6 py-5 border-b border-beige-200 flex items-center justify-between">
+diff --git a/src/app/admin/registrations/page.tsx b/src/app/admin/registrations/page.tsx
+index 9039d02..db0034d 100644
+--- a/src/app/admin/registrations/page.tsx
++++ b/src/app/admin/registrations/page.tsx
+@@ -1,6 +1,7 @@
+ "use client";
+ import { Fragment, useEffect, useRef, useState } from "react";
+ import { createClient } from "@/lib/supabase/client";
++import { safeHttpUrl } from "@/lib/utils";
+ 
+ type Registration = {
+   id: string;
+@@ -262,6 +263,32 @@ export default function RegistrationsPage() {
+       .length;
+   };
+ 
++  // Receipts and ID proofs live in a private bucket. Newer rows store the
++  // storage path; older rows store the old public URL, so handle both and open
++  // the file through a short-lived signed URL.
++  async function openStoredFile(value: string) {
++    const marker = "/registrations/";
++    const isUrl = /^https?:\/\//i.test(value);
++    const idx = value.indexOf(marker);
++    const path =
++      isUrl && idx !== -1
++        ? decodeURIComponent(value.slice(idx + marker.length).split("?")[0])
++        : value;
++
++    const win = window.open("about:blank", "_blank");
++    const { data } = await supabase.storage
++      .from("registrations")
++      .createSignedUrl(path, 300);
++    const target = data?.signedUrl ?? (isUrl ? safeHttpUrl(value) : null);
++    if (!target || !win) {
++      win?.close();
++      alert("Could not open this file.");
++      return;
++    }
++    win.opener = null;
++    win.location.href = target;
++  }
++
+   function copyColumn(col: ColKey) {
+     const values = filtered
+       .map((reg) => {
+@@ -543,7 +570,7 @@ export default function RegistrationsPage() {
+                             </span>
+                           ) : reg.can_afford === "no" ? (
+                             <span className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-amber-100 text-amber-700">
+-                              🎓 Free Slot
++                              Free Slot
+                             </span>
+                           ) : (
+                             <span className="text-xs text-chocolate-400">
+@@ -649,14 +676,13 @@ export default function RegistrationsPage() {
+                                 <p className="text-xs font-semibold text-chocolate-500 mb-1">
+                                   Payment Receipt
+                                 </p>
+-                                <a
+-                                  href={reg.receipt_url}
+-                                  target="_blank"
+-                                  rel="noopener noreferrer"
++                                <button
++                                  type="button"
++                                  onClick={() => openStoredFile(reg.receipt_url!)}
+                                   className="inline-flex items-center gap-1.5 text-xs bg-forest-600 text-white px-3 py-1.5 rounded-lg hover:bg-forest-700 transition"
+                                 >
+-                                  📄 View Receipt
+-                                </a>
++                                  View Receipt
++                                </button>
+                               </div>
+                             )}
+                             {reg.id_proof_url && (
+@@ -664,14 +690,13 @@ export default function RegistrationsPage() {
+                                 <p className="text-xs font-semibold text-chocolate-500 mb-1">
+                                   B-Form / Smart Card
+                                 </p>
+-                                <a
+-                                  href={reg.id_proof_url}
+-                                  target="_blank"
+-                                  rel="noopener noreferrer"
++                                <button
++                                  type="button"
++                                  onClick={() => openStoredFile(reg.id_proof_url!)}
+                                   className="inline-flex items-center gap-1.5 text-xs bg-chocolate-600 text-white px-3 py-1.5 rounded-lg hover:bg-chocolate-700 transition"
+                                 >
+-                                  🪪 View ID Proof
+-                                </a>
++                                  View ID Proof
++                                </button>
+                               </div>
+                             )}
+                             {reg.can_afford === "no" && (
+diff --git a/src/app/admin/students/[studentId]/progress/page.tsx b/src/app/admin/students/[studentId]/progress/page.tsx
+index cec728d..1016780 100644
+--- a/src/app/admin/students/[studentId]/progress/page.tsx
++++ b/src/app/admin/students/[studentId]/progress/page.tsx
+@@ -1,5 +1,6 @@
+ 'use client'
+ import { useEffect, useState } from 'react'
++import { safeHttpUrl } from '@/lib/utils'
+ import { useParams, useSearchParams } from 'next/navigation'
+ import { createClient } from '@/lib/supabase/client'
+ import Link from 'next/link'
+@@ -182,11 +183,11 @@ export default function StudentProgressPage() {
+                 </p>
+                 <div className="flex gap-2">
+                   {lecture.recording_url && (
+-                    <a href={lecture.recording_url} target="_blank" rel="noopener noreferrer"
++                    <a href={safeHttpUrl(lecture.recording_url) ?? undefined} target="_blank" rel="noopener noreferrer"
+                       className="text-xs text-forest-600 hover:underline"> Recording</a>
+                   )}
+                   {lecture.pdf_url && (
+-                    <a href={lecture.pdf_url} target="_blank" rel="noopener noreferrer"
++                    <a href={safeHttpUrl(lecture.pdf_url) ?? undefined} target="_blank" rel="noopener noreferrer"
+                       className="text-xs text-forest-600 hover:underline"> PDF</a>
+                   )}
+                 </div>
+diff --git a/src/app/admin/students/page.tsx b/src/app/admin/students/page.tsx
+index 0e09c1d..bd3beae 100644
+--- a/src/app/admin/students/page.tsx
++++ b/src/app/admin/students/page.tsx
+@@ -4,21 +4,33 @@ import { useEffect, useState } from "react";
+ import { createClient } from "@/lib/supabase/client";
+ import type { Profile } from "@/types";
+ 
++// Uses the browser's cryptographically secure generator (not Math.random).
++function randomInt(max: number): number {
++  const limit = Math.floor(0x100000000 / max) * max;
++  const buf = new Uint32Array(1);
++  do {
++    crypto.getRandomValues(buf);
++  } while (buf[0] >= limit);
++  return buf[0] % max;
++}
++
+ function generatePassword(): string {
+   const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+   const lower = "abcdefghjkmnpqrstuvwxyz";
+   const digits = "23456789";
+   const special = "@#$!%&";
+   const all = upper + lower + digits + special;
+-  let pwd = [
+-    upper[Math.floor(Math.random() * upper.length)],
+-    lower[Math.floor(Math.random() * lower.length)],
+-    digits[Math.floor(Math.random() * digits.length)],
+-    special[Math.floor(Math.random() * special.length)],
+-  ];
+-  for (let i = 0; i < 8; i++)
+-    pwd.push(all[Math.floor(Math.random() * all.length)]);
+-  return pwd.sort(() => Math.random() - 0.5).join("");
++  const pick = (set: string) => set[randomInt(set.length)];
++
++  const pwd = [pick(upper), pick(lower), pick(digits), pick(special)];
++  for (let i = 0; i < 8; i++) pwd.push(pick(all));
++
++  // Fisher-Yates shuffle
++  for (let i = pwd.length - 1; i > 0; i--) {
++    const j = randomInt(i + 1);
++    [pwd[i], pwd[j]] = [pwd[j], pwd[i]];
++  }
++  return pwd.join("");
+ }
+ 
+ export default function AdminStudentsPage() {
+@@ -243,7 +255,7 @@ export default function AdminStudentsPage() {
+                 Cancel
+               </button>
+               <p className="text-xs text-chocolate-400 ml-2">
+-                📧 Login credentials will be sent to the student&apos;s email
++                Login credentials will be sent to the student&apos;s email
+                 automatically.
+               </p>
+             </div>
+diff --git a/src/app/admin/sub-admins/page.tsx b/src/app/admin/sub-admins/page.tsx
+index 79e3ff6..fde8e9a 100644
+--- a/src/app/admin/sub-admins/page.tsx
++++ b/src/app/admin/sub-admins/page.tsx
+@@ -23,7 +23,6 @@ interface AdminUser {
+ export default function AdminSubAdminsPage() {
+   const { isSuperAdmin, loading: roleLoading } = useAdminRole();
+   // const { isSuperAdmin, loading: roleLoading } = useAdminRole();
+-  console.log("role check:", { isSuperAdmin, roleLoading });
+   const [admins, setAdmins] = useState<AdminUser[]>([]);
+   const [loading, setLoading] = useState(true);
+   const [saving, setSaving] = useState<string | null>(null);
+diff --git a/src/app/api/admin/batch-sessions/route.ts b/src/app/api/admin/batch-sessions/route.ts
+new file mode 100644
+index 0000000..1b9ca99
+--- /dev/null
++++ b/src/app/api/admin/batch-sessions/route.ts
+@@ -0,0 +1,211 @@
++// Admin API for per-batch live session links.
++//   POST   { batchId, title, meetingUrl, startsAt, notes? }  create + notify
++//   PATCH  { id, title?, meetingUrl?, startsAt?, notes? }     update (+ notify if link/time changed)
++//   DELETE { id }
++
++import { NextRequest, NextResponse } from "next/server";
++import { requireAdmin } from "@/lib/admin-auth";
++import { createAdminClient } from "@/lib/supabase/admin";
++import { sendNotification } from "@/lib/notifications";
++import { safeHttpsUrl } from "@/lib/utils";
++
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
++const DISPLAY_TZ = "Asia/Karachi";
++
++function formatWhen(iso: string): string {
++  return (
++    new Date(iso).toLocaleString("en-GB", {
++      timeZone: DISPLAY_TZ,
++      weekday: "short",
++      day: "numeric",
++      month: "short",
++      hour: "numeric",
++      minute: "2-digit",
++      hour12: true,
++    }) + " PKT"
++  );
++}
++
++type Fields = {
++  title?: string;
++  meeting_url?: string;
++  starts_at?: string;
++  notes?: string | null;
++};
++
++/** Validates the editable fields; only fields present in `input` are returned. */
++function parseFields(
++  input: Record<string, unknown>,
++  requireAll: boolean,
++): { ok: true; fields: Fields } | { ok: false; error: string } {
++  const fields: Fields = {};
++
++  if (requireAll || input.title !== undefined) {
++    const title = typeof input.title === "string" ? input.title.trim() : "";
++    if (title.length < 1 || title.length > 150) {
++      return { ok: false, error: "Title is required (max 150 characters)." };
++    }
++    fields.title = title;
++  }
++
++  if (requireAll || input.meetingUrl !== undefined) {
++    const raw = typeof input.meetingUrl === "string" ? input.meetingUrl : "";
++    const url = safeHttpsUrl(raw);
++    if (!url || url.length > 2048) {
++      return { ok: false, error: "Meeting link must be a valid https:// URL." };
++    }
++    fields.meeting_url = url;
++  }
++
++  if (requireAll || input.startsAt !== undefined) {
++    const d = new Date(String(input.startsAt ?? ""));
++    if (Number.isNaN(d.getTime())) {
++      return { ok: false, error: "A valid start date and time is required." };
++    }
++    fields.starts_at = d.toISOString();
++  }
++
++  if (input.notes !== undefined) {
++    const notes = typeof input.notes === "string" ? input.notes.trim() : "";
++    if (notes.length > 500) {
++      return { ok: false, error: "Notes can be at most 500 characters." };
++    }
++    fields.notes = notes || null;
++  }
++
++  return { ok: true, fields };
++}
++
++async function readJson(req: NextRequest): Promise<Record<string, unknown> | null> {
++  try {
++    const body = await req.json();
++    return body && typeof body === "object" ? (body as Record<string, unknown>) : null;
++  } catch {
++    return null;
++  }
++}
++
++export async function POST(req: NextRequest) {
++  const auth = await requireAdmin("manage_courses");
++  if (!auth.ok) return auth.response;
++
++  const input = await readJson(req);
++  if (!input) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
++
++  const batchId = typeof input.batchId === "string" ? input.batchId : "";
++  if (!UUID.test(batchId)) {
++    return NextResponse.json({ error: "Invalid batchId" }, { status: 400 });
++  }
++
++  const parsed = parseFields(input, true);
++  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
++
++  const admin = createAdminClient();
++
++  const { data: batch } = await admin
++    .from("batches")
++    .select("id, name")
++    .eq("id", batchId)
++    .maybeSingle();
++  if (!batch) return NextResponse.json({ error: "Batch not found" }, { status: 404 });
++
++  const { data: session, error } = await admin
++    .from("batch_sessions")
++    .insert({ ...parsed.fields, batch_id: batchId, created_by: auth.ctx.userId })
++    .select("*")
++    .single();
++  if (error || !session) {
++    console.error("[batch-sessions] insert failed", error?.message);
++    return NextResponse.json({ error: "Could not save the session" }, { status: 500 });
++  }
++
++  // Notify every student enrolled in this batch right away.
++  // The link itself is not put in the message; students open it from their dashboard.
++  const notified = await sendNotification({
++    title: `New live session: ${session.title}`,
++    body: `${batch.name} - ${formatWhen(session.starts_at)}. Open your dashboard to join.`,
++    type: "session",
++    link: "/dashboard",
++    batchId,
++  });
++
++  return NextResponse.json({
++    ok: true,
++    session,
++    notified: notified.ok,
++    pushed: notified.ok ? notified.pushed : 0,
++  });
++}
++
++export async function PATCH(req: NextRequest) {
++  const auth = await requireAdmin("manage_courses");
++  if (!auth.ok) return auth.response;
++
++  const input = await readJson(req);
++  if (!input) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
++
++  const id = typeof input.id === "string" ? input.id : "";
++  if (!UUID.test(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
++
++  const parsed = parseFields(input, false);
++  if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
++  if (Object.keys(parsed.fields).length === 0) {
++    return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
++  }
++
++  const admin = createAdminClient();
++
++  const { data: before } = await admin
++    .from("batch_sessions")
++    .select("*, batch:batches(name)")
++    .eq("id", id)
++    .maybeSingle();
++  if (!before) return NextResponse.json({ error: "Session not found" }, { status: 404 });
++
++  const { data: session, error } = await admin
++    .from("batch_sessions")
++    .update({ ...parsed.fields, updated_at: new Date().toISOString() })
++    .eq("id", id)
++    .select("*")
++    .single();
++  if (error || !session) {
++    console.error("[batch-sessions] update failed", error?.message);
++    return NextResponse.json({ error: "Could not update the session" }, { status: 500 });
++  }
++
++  const changed =
++    (parsed.fields.meeting_url && parsed.fields.meeting_url !== before.meeting_url) ||
++    (parsed.fields.starts_at && parsed.fields.starts_at !== before.starts_at);
++
++  let notified = false;
++  if (changed) {
++    const batchName = (before.batch as { name?: string } | null)?.name ?? "Your batch";
++    const result = await sendNotification({
++      title: `Session updated: ${session.title}`,
++      body: `${batchName} - ${formatWhen(session.starts_at)}. Check your dashboard for the latest link.`,
++      type: "session",
++      link: "/dashboard",
++      batchId: before.batch_id,
++    });
++    notified = result.ok;
++  }
++
++  return NextResponse.json({ ok: true, session, notified });
++}
++
++export async function DELETE(req: NextRequest) {
++  const auth = await requireAdmin("manage_courses");
++  if (!auth.ok) return auth.response;
++
++  const input = await readJson(req);
++  const id = typeof input?.id === "string" ? input.id : "";
++  if (!UUID.test(id)) return NextResponse.json({ error: "Invalid id" }, { status: 400 });
++
++  const admin = createAdminClient();
++  const { error } = await admin.from("batch_sessions").delete().eq("id", id);
++  if (error) {
++    console.error("[batch-sessions] delete failed", error.message);
++    return NextResponse.json({ error: "Could not delete the session" }, { status: 500 });
++  }
++  return NextResponse.json({ ok: true });
++}
+diff --git a/src/app/api/admin/create-student/route.ts b/src/app/api/admin/create-student/route.ts
+index 96f2303..fb230bc 100644
+--- a/src/app/api/admin/create-student/route.ts
++++ b/src/app/api/admin/create-student/route.ts
+@@ -1,6 +1,8 @@
+ import { NextRequest, NextResponse } from "next/server";
+-import { createClient } from "@supabase/supabase-js";
+ import { Resend } from "resend";
++import { requireAdmin } from "@/lib/admin-auth";
++import { createAdminClient } from "@/lib/supabase/admin";
++import { escapeHtml, siteUrl } from "@/lib/utils";
+ 
+ const resend = new Resend(process.env.RESEND_API_KEY);
+ 
+@@ -9,8 +11,10 @@ function welcomeEmailHtml(
+   email: string,
+   password: string,
+ ): string {
+-  const loginUrl = `${process.env.NEXT_PUBLIC_SITE_URL}/login`;
+-  const firstName = fullName.split(" ")[0];
++  const loginUrl = `${siteUrl()}/login`;
++  const firstName = escapeHtml(fullName.split(" ")[0]);
++  email = escapeHtml(email);
++  password = escapeHtml(password);
+ 
+   return `<!DOCTYPE html>
+ <html lang="en">
+@@ -36,7 +40,7 @@ function welcomeEmailHtml(
+           <!-- Body -->
+           <tr>
+             <td style="padding:40px 40px 0;">
+-              <p style="margin:0 0 16px;color:#5c3317;font-size:22px;font-weight:700;">Assalamu Alaikum, ${firstName}! 🌸</p>
++              <p style="margin:0 0 16px;color:#5c3317;font-size:22px;font-weight:700;">Assalamu Alaikum, ${firstName}!</p>
+               <p style="margin:0 0 16px;color:#444;font-size:15px;line-height:1.7;">
+                 Welcome to <strong style="color:#2d5a1b;">Rasekh</strong> — your account has been created and you're all set to start learning. We're so excited to have you with us!
+               </p>
+@@ -94,7 +98,7 @@ function welcomeEmailHtml(
+             <td style="padding:0 40px 32px;text-align:center;">
+               <a href="${loginUrl}"
+                 style="display:inline-block;background:#2d5a1b;color:#ffffff;text-decoration:none;font-weight:700;font-size:15px;padding:14px 40px;border-radius:10px;letter-spacing:0.3px;">
+-                Go to My Dashboard →
++                Go to My Dashboard
+               </a>
+             </td>
+           </tr>
+@@ -113,7 +117,7 @@ function welcomeEmailHtml(
+                 If you have any questions, reach us on WhatsApp at <strong>03254888192</strong>.
+               </p>
+               <p style="margin:0;color:#888;font-size:13px;line-height:1.7;">
+-                May Allah put barakah in your learning journey. 🌿
++                May Allah put barakah in your learning journey.
+               </p>
+             </td>
+           </tr>
+@@ -139,8 +143,17 @@ function welcomeEmailHtml(
+ }
+ 
+ export async function POST(req: NextRequest) {
++  // Only admins with the "manage students" permission may create accounts.
++  // (This endpoint used to accept anonymous requests.)
++  const auth = await requireAdmin("manage_students");
++  if (!auth.ok) return auth.response;
++
+   try {
+-    const { full_name, email, phone, password } = await req.json();
++    const body = await req.json();
++    const full_name = typeof body.full_name === "string" ? body.full_name.trim() : "";
++    const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
++    const phone = typeof body.phone === "string" ? body.phone.trim() : "";
++    const password = typeof body.password === "string" ? body.password : "";
+ 
+     if (!full_name || !email || !password) {
+       return NextResponse.json(
+@@ -148,12 +161,20 @@ export async function POST(req: NextRequest) {
+         { status: 400 },
+       );
+     }
++    if (full_name.length > 120 || phone.length > 30) {
++      return NextResponse.json({ error: "Name or phone is too long." }, { status: 400 });
++    }
++    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
++      return NextResponse.json({ error: "Enter a valid email address." }, { status: 400 });
++    }
++    if (password.length < 8 || password.length > 72) {
++      return NextResponse.json(
++        { error: "Password must be between 8 and 72 characters." },
++        { status: 400 },
++      );
++    }
+ 
+-    const supabase = createClient(
+-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+-      process.env.SUPABASE_SERVICE_ROLE_KEY!,
+-      { auth: { autoRefreshToken: false, persistSession: false } },
+-    );
++    const supabase = createAdminClient();
+ 
+     // 1. Create auth user
+     const { data: authData, error: authError } =
+@@ -169,7 +190,7 @@ export async function POST(req: NextRequest) {
+ 
+     const userId = authData.user.id;
+ 
+-    // 2. Create profile
++    // 2. Create profile (role is always "student" here)
+     const { error: profileError } = await supabase.from("profiles").upsert({
+       id: userId,
+       full_name,
+@@ -180,8 +201,9 @@ export async function POST(req: NextRequest) {
+ 
+     if (profileError) {
+       await supabase.auth.admin.deleteUser(userId);
++      console.error("create-student profile error:", profileError.message);
+       return NextResponse.json(
+-        { error: profileError.message },
++        { error: "Could not create the student profile." },
+         { status: 500 },
+       );
+     }
+@@ -190,7 +212,7 @@ export async function POST(req: NextRequest) {
+     const { error: emailError } = await resend.emails.send({
+       from: `Rasekh <noreply@rasekh.pk>`,
+       to: email,
+-      subject: `Welcome to Rasekh, ${full_name.split(" ")[0]}! 🌸 Your login details inside`,
++      subject: `Welcome to Rasekh, ${full_name.split(" ")[0]}! Your login details inside`,
+       html: welcomeEmailHtml(full_name, email, password),
+     });
+ 
+diff --git a/src/app/api/admin/recalculate-performance/route.ts b/src/app/api/admin/recalculate-performance/route.ts
+deleted file mode 100644
+index 9840364..0000000
+--- a/src/app/api/admin/recalculate-performance/route.ts
++++ /dev/null
+@@ -1,90 +0,0 @@
+-import { createClient as createServerClient } from '@/lib/supabase/server'
+-import { createClient } from '@supabase/supabase-js'
+-import { NextRequest, NextResponse } from 'next/server'
+-
+-const adminSupabase = createClient(
+-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+-  process.env.SUPABASE_SERVICE_ROLE_KEY!
+-)
+-
+-export async function POST(request: NextRequest) {
+-  const supabase = await createServerClient()
+-  const { data: { user } } = await supabase.auth.getUser()
+-  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+-
+-  const { studentId, assignmentId, quizId, batchId: directBatchId } = await request.json()
+-
+-  // Find enrollment
+-  let batchId = directBatchId
+-  if (!batchId && assignmentId) {
+-    const { data: assignment } = await adminSupabase
+-      .from('assignments').select('lecture_id').eq('id', assignmentId).single()
+-    if (assignment) {
+-      const { data: lecture } = await adminSupabase
+-        .from('lectures').select('batch_id').eq('id', assignment.lecture_id).single()
+-      if (lecture) batchId = lecture.batch_id
+-    }
+-  }
+-  if (!batchId && quizId) {
+-    const { data: quiz } = await adminSupabase
+-      .from('quizzes').select('lecture_id').eq('id', quizId).single()
+-    if (quiz) {
+-      const { data: lecture } = await adminSupabase
+-        .from('lectures').select('batch_id').eq('id', quiz.lecture_id).single()
+-      if (lecture) batchId = lecture.batch_id
+-    }
+-  }
+-  if (!batchId) return NextResponse.json({ error: 'Could not determine batch' }, { status: 400 })
+-
+-  const { data: enrollment } = await adminSupabase
+-    .from('enrollments').select('id')
+-    .eq('student_id', studentId).eq('batch_id', batchId).single()
+-  if (!enrollment) return NextResponse.json({ error: 'Enrollment not found' }, { status: 404 })
+-
+-  // Get all lectures in batch
+-  const { data: lectures } = await adminSupabase
+-    .from('lectures').select('id').eq('batch_id', batchId)
+-  if (!lectures?.length) return NextResponse.json({ success: true, percent: 0 })
+-  const lectureIds = lectures.map(l => l.id)
+-
+-  // All quizzes
+-  const { data: quizzes } = await adminSupabase
+-    .from('quizzes').select('id').in('lecture_id', lectureIds)
+-  const quizScores: number[] = []
+-  if (quizzes?.length) {
+-    const { data: qSubs } = await adminSupabase
+-      .from('quiz_submissions').select('score')
+-      .eq('student_id', studentId).in('quiz_id', quizzes.map(q => q.id))
+-    qSubs?.forEach(s => quizScores.push(s.score ?? 0))
+-    const missing = quizzes.length - quizScores.length
+-    for (let i = 0; i < missing; i++) quizScores.push(0)
+-  }
+-
+-  // All assignments
+-  const { data: assignments } = await adminSupabase
+-    .from('assignments').select('id').in('lecture_id', lectureIds)
+-  const assignScores: number[] = []
+-  if (assignments?.length) {
+-    const { data: aSubs } = await adminSupabase
+-      .from('assignment_submissions').select('grade')
+-      .eq('student_id', studentId)
+-      .in('assignment_id', assignments.map(a => a.id))
+-      .not('grade', 'is', null)
+-    aSubs?.forEach(s => assignScores.push(s.grade ?? 0))
+-    const missing = assignments.length - assignScores.length
+-    for (let i = 0; i < missing; i++) assignScores.push(0)
+-  }
+-
+-  const all = [...quizScores, ...assignScores]
+-  const percent = all.length === 0 ? 0 : Math.round(all.reduce((a, b) => a + b, 0) / all.length)
+-  const certUnlocked = percent >= 100
+-
+-  await adminSupabase.from('performance').upsert({
+-    enrollment_id: enrollment.id,
+-    overall_percent: percent,
+-    certificate_unlocked: certUnlocked,
+-    updated_at: new Date().toISOString(),
+-  }, { onConflict: 'enrollment_id' })
+-
+-  return NextResponse.json({ success: true, percent })
+-}
+\ No newline at end of file
+diff --git a/src/app/api/newsletter/send/route.ts b/src/app/api/newsletter/send/route.ts
+index fec60c0..4d1ab0c 100644
+--- a/src/app/api/newsletter/send/route.ts
++++ b/src/app/api/newsletter/send/route.ts
+@@ -4,15 +4,21 @@
+ import { NextRequest, NextResponse } from "next/server";
+ import { createClient } from "@/lib/supabase/server";
+ import { Resend } from "resend";
++import { requireAdmin } from "@/lib/admin-auth";
++import { escapeHtml, safeHttpUrl, siteUrl } from "@/lib/utils";
+ 
+ const resend = new Resend(process.env.RESEND_API_KEY);
+ 
+ // Your Resend verified "from" address — update to match your domain
+ const FROM = "Rasekh <noreply@rasekh.pk>";
+ // Base URL for unsubscribe links
+-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL ?? "https://rasekh.pk";
++const BASE_URL = siteUrl();
+ 
+ export async function POST(req: NextRequest) {
++  // Must be an admin with the "manage newsletters" permission.
++  const auth = await requireAdmin("manage_newsletters");
++  if (!auth.ok) return auth.response;
++
+   try {
+     const { newsletterId } = (await req.json()) as { newsletterId?: string };
+     if (!newsletterId) {
+@@ -24,23 +30,6 @@ export async function POST(req: NextRequest) {
+ 
+     const supabase = await createClient();
+ 
+-    // Auth check — must be admin
+-    const {
+-      data: { user },
+-    } = await supabase.auth.getUser();
+-    if (!user)
+-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+-
+-    const { data: profile } = await supabase
+-      .from("profiles")
+-      .select("role")
+-      .eq("id", user.id)
+-      .single();
+-
+-    if (profile?.role !== "admin") {
+-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+-    }
+-
+     // Fetch the newsletter
+     const { data: newsletter, error: nlErr } = await supabase
+       .from("newsletters")
+@@ -55,6 +44,14 @@ export async function POST(req: NextRequest) {
+       );
+     }
+ 
++    // Guard against sending the same issue twice (double click / retry).
++    if (newsletter.sent_at) {
++      return NextResponse.json(
++        { error: "This newsletter has already been sent." },
++        { status: 409 },
++      );
++    }
++
+     // Fetch all active subscribers
+     const { data: subscribers } = await supabase
+       .from("newsletter_subscribers")
+@@ -101,8 +98,9 @@ export async function POST(req: NextRequest) {
+       bodyHtml = "<p>Unable to render content.</p>";
+     }
+ 
+-    const coverImg = newsletter.cover_image_url
+-      ? `<img src="${newsletter.cover_image_url}" style="width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin-bottom:28px;" alt="" />`
++    const coverUrl = safeHttpUrl(newsletter.cover_image_url);
++    const coverImg = coverUrl
++      ? `<img src="${escapeHtml(coverUrl)}" style="width:100%;max-height:300px;object-fit:cover;border-radius:12px;margin-bottom:28px;" alt="" />`
+       : "";
+ 
+     // Send in batches of 50 (Resend limit per batch call)
+@@ -112,17 +110,17 @@ export async function POST(req: NextRequest) {
+     for (let i = 0; i < subscribers.length; i += BATCH_SIZE) {
+       const batch = subscribers.slice(i, i + BATCH_SIZE);
+       const emails = batch.map((sub) => {
+-        const unsubLink = `${BASE_URL}/api/newsletter/unsubscribe?token=${sub.token}`;
++        const unsubLink = `${BASE_URL}/api/newsletter/unsubscribe?token=${encodeURIComponent(sub.token)}`;
+         return {
+           from: FROM,
+           to: sub.email,
+           subject: newsletter.title,
+           html: buildEmailHtml({
+-            title: newsletter.title,
++            title: escapeHtml(newsletter.title),
+             coverImg,
+             bodyHtml,
+             unsubLink,
+-            viewLink: `${BASE_URL}/newsletter/${newsletter.slug}`,
++            viewLink: `${BASE_URL}/newsletter/${encodeURIComponent(newsletter.slug)}`,
+           }),
+         };
+       });
+@@ -192,7 +190,7 @@ function buildEmailHtml({
+           <td style="padding:0 40px 32px;text-align:center;">
+             <a href="${viewLink}"
+               style="display:inline-block;background:#2d5a3d;color:#fff;text-decoration:none;font-size:14px;font-family:sans-serif;font-weight:600;padding:12px 28px;border-radius:10px;">
+-              Read online →
++              Read online
+             </a>
+           </td>
+         </tr>
+diff --git a/src/app/api/newsletter/subscribe/route.ts b/src/app/api/newsletter/subscribe/route.ts
+index fac5c82..691dc8d 100644
+--- a/src/app/api/newsletter/subscribe/route.ts
++++ b/src/app/api/newsletter/subscribe/route.ts
+@@ -1,25 +1,31 @@
+ // app/api/newsletter/subscribe/route.ts
+ 
+ import { NextRequest, NextResponse } from "next/server";
+-import { createClient } from "@/lib/supabase/server";
++import { createAdminClient } from "@/lib/supabase/admin";
+ 
+ export async function POST(req: NextRequest) {
+   try {
+     const { email } = (await req.json()) as { email?: string };
+-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
++    if (
++      typeof email !== "string" ||
++      email.length > 254 ||
++      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
++    ) {
+       return NextResponse.json(
+         { error: "Valid email required" },
+         { status: 400 },
+       );
+     }
+ 
+-    const supabase = await createClient();
++    // Public endpoint: the service role is used on purpose and only for this
++    // one validated upsert (visitors have no database access of their own).
++    const supabase = createAdminClient();
+ 
+     // Upsert: if already subscribed, re-activate (clear unsubscribed_at)
+     const { error } = await supabase
+       .from("newsletter_subscribers")
+       .upsert(
+-        { email, unsubscribed_at: null },
++        { email: email.trim(), unsubscribed_at: null },
+         { onConflict: "email", ignoreDuplicates: false },
+       );
+ 
+diff --git a/src/app/api/newsletter/unsubscribe/route.ts b/src/app/api/newsletter/unsubscribe/route.ts
+index 904d5aa..93fe087 100644
+--- a/src/app/api/newsletter/unsubscribe/route.ts
++++ b/src/app/api/newsletter/unsubscribe/route.ts
+@@ -1,62 +1,94 @@
+ // app/api/newsletter/unsubscribe/route.ts
+-// One-click unsubscribe via token in email footer link
++// Unsubscribe via the token in the email footer link.
++//
++// GET only shows a confirmation page. The change itself happens on POST, so
++// mail scanners and link previewers that open every link in an email can no
++// longer unsubscribe people by accident.
+ 
+ import { NextRequest, NextResponse } from "next/server";
+-import { createClient } from "@/lib/supabase/server";
++import { createAdminClient } from "@/lib/supabase/admin";
++import { escapeHtml } from "@/lib/utils";
++
++const TOKEN = /^[\w\-.+/=]{8,200}$/;
++
++function page(html: string, status = 200) {
++  return new NextResponse(html, {
++    status,
++    headers: {
++      "Content-Type": "text/html; charset=utf-8",
++      "Cache-Control": "no-store",
++      "X-Frame-Options": "DENY",
++    },
++  });
++}
+ 
+ export async function GET(req: NextRequest) {
+-  const token = req.nextUrl.searchParams.get("token");
+-  if (!token) {
+-    return new NextResponse("Invalid unsubscribe link.", { status: 400 });
++  const token = req.nextUrl.searchParams.get("token") ?? "";
++  if (!TOKEN.test(token)) {
++    return page(
++      shell("<h1>Invalid link</h1><p>This unsubscribe link is not valid.</p>"),
++      400,
++    );
+   }
++  return page(
++    shell(`
++    <h1>Unsubscribe from the Rasekh newsletter?</h1>
++    <p>You will stop receiving new issues by email.</p>
++    <form method="POST" action="/api/newsletter/unsubscribe?token=${escapeHtml(encodeURIComponent(token))}">
++      <button type="submit">Yes, unsubscribe me</button>
++    </form>
++    <p style="margin-top:16px;"><a href="/">Keep me subscribed</a></p>`),
++  );
++}
+ 
+-  const supabase = await createClient();
++export async function POST(req: NextRequest) {
++  const token = req.nextUrl.searchParams.get("token") ?? "";
++  if (!TOKEN.test(token)) {
++    return page(
++      shell("<h1>Invalid link</h1><p>This unsubscribe link is not valid.</p>"),
++      400,
++    );
++  }
+ 
+-  const { data, error } = await supabase
++  // Public endpoint, authorized by the unguessable per-subscriber token.
++  const supabase = createAdminClient();
++  const { data } = await supabase
+     .from("newsletter_subscribers")
+     .update({ unsubscribed_at: new Date().toISOString() })
+     .eq("token", token)
+     .is("unsubscribed_at", null)
+     .select("email")
+-    .single();
++    .maybeSingle();
+ 
+-  if (error || !data) {
+-    // Either already unsubscribed or token not found — show success anyway
+-    return new NextResponse(unsubscribedHtml("You are already unsubscribed."), {
+-      headers: { "Content-Type": "text/html" },
+-    });
+-  }
+-
+-  return new NextResponse(
+-    unsubscribedHtml(`${data.email} has been unsubscribed.`),
+-    {
+-      headers: { "Content-Type": "text/html" },
+-    },
++  // Same answer whether the token was new, already used, or unknown.
++  return page(
++    shell(
++      `<h1>Unsubscribed</h1><p>${
++        data ? `${escapeHtml(data.email)} has been unsubscribed.` : "You are unsubscribed."
++      }</p><p style="margin-top:16px;"><a href="/">Back to Rasekh</a></p>`,
++    ),
+   );
+ }
+ 
+-function unsubscribedHtml(message: string) {
++function shell(inner: string) {
+   return `<!DOCTYPE html>
+ <html lang="en">
+ <head>
+   <meta charset="UTF-8" />
+   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-  <title>Unsubscribed</title>
++  <meta name="robots" content="noindex" />
++  <title>Newsletter</title>
+   <style>
+     body { margin: 0; font-family: Georgia, serif; background: #f5f1ea; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+     .card { background: #fff; border-radius: 16px; padding: 48px 40px; max-width: 420px; text-align: center; box-shadow: 0 2px 16px rgba(0,0,0,.06); }
+     h1 { margin: 0 0 12px; font-size: 22px; color: #1a3a2a; }
+     p { margin: 0; color: #7a6a5a; font-size: 14px; line-height: 1.6; font-family: sans-serif; }
+     a { color: #2d5a3d; }
++    button { margin-top: 20px; background: #2d5a3d; color: #fff; border: 0; border-radius: 10px; padding: 12px 24px; font-size: 14px; cursor: pointer; }
+   </style>
+ </head>
+ <body>
+-  <div class="card">
+-    <div style="font-size:40px;margin-bottom:16px;"></div>
+-    <h1>Unsubscribed</h1>
+-    <p>${message}</p>
+-    <p style="margin-top:16px;"><a href="/">Back to Rasekh</a></p>
+-  </div>
++  <div class="card">${inner}</div>
+ </body>
+ </html>`;
+ }
+diff --git a/src/app/api/notify/route.ts b/src/app/api/notify/route.ts
+index 5157eb2..9c4032d 100644
+--- a/src/app/api/notify/route.ts
++++ b/src/app/api/notify/route.ts
+@@ -1,75 +1,51 @@
+-// src/app/api/notify/route.ts
+-// Called from admin when posting a lecture or announcement.
+-// Body: { title, body, type, link? }
++// Called from the admin panel to broadcast an announcement.
++// Body: { title, body, type?, link?, batchId? }
+ 
+ import { NextRequest, NextResponse } from "next/server";
+-import { createClient } from "@/lib/supabase/server";
+-import * as webpush from "web-push";
++import { requireAdmin } from "@/lib/admin-auth";
++import {
++  NOTIFICATION_TYPES,
++  sendNotification,
++  type NotificationType,
++} from "@/lib/notifications";
+ 
+-webpush.setVapidDetails(
+-  "mailto:rasekh.pk@gmail.com",
+-  process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
+-  process.env.VAPID_PRIVATE_KEY!,
+-);
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ 
+ export async function POST(req: NextRequest) {
+-  const supabase = await createClient();
+-
+-  // Auth check — only signed-in admins
+-  const {
+-    data: { user },
+-  } = await supabase.auth.getUser();
+-  if (!user)
+-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
++  // Only admins may broadcast. Previously any signed-in user could.
++  const auth = await requireAdmin();
++  if (!auth.ok) return auth.response;
++
++  let payload: Record<string, unknown>;
++  try {
++    payload = await req.json();
++  } catch {
++    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
++  }
+ 
+-  const { title, body, type = "general", link } = await req.json();
+-  if (!title || !body) {
++  const { title, body, type, link, batchId } = payload;
++  if (typeof title !== "string" || typeof body !== "string" || !title.trim() || !body.trim()) {
+     return NextResponse.json(
+       { error: "title and body are required" },
+       { status: 400 },
+     );
+   }
++  if (batchId != null && (typeof batchId !== "string" || !UUID.test(batchId))) {
++    return NextResponse.json({ error: "Invalid batchId" }, { status: 400 });
++  }
+ 
+-  // 1. Insert into notifications table (triggers in-app bell via realtime)
+-  const { error: insertError } = await supabase.from("notifications").insert({
++  const result = await sendNotification({
+     title,
+     body,
+-    type,
+-    link: link ?? null,
++    type: NOTIFICATION_TYPES.includes(type as NotificationType)
++      ? (type as NotificationType)
++      : "general",
++    link: typeof link === "string" ? link : null,
++    batchId: (batchId as string | null | undefined) ?? null,
+   });
+-  if (insertError) {
+-    return NextResponse.json({ error: insertError.message }, { status: 500 });
+-  }
+ 
+-  // 2. Send Web Push to all subscriptions
+-  const { data: subs } = await supabase
+-    .from("push_subscriptions")
+-    .select("endpoint, p256dh, auth");
+-
+-  if (subs && subs.length > 0) {
+-    const payload = JSON.stringify({ title, body, link });
+-    await Promise.allSettled(
+-      subs.map((sub) =>
+-        webpush
+-          .sendNotification(
+-            {
+-              endpoint: sub.endpoint,
+-              keys: { p256dh: sub.p256dh, auth: sub.auth },
+-            },
+-            payload,
+-          )
+-          .catch(async (err) => {
+-            // Remove expired/invalid subscriptions (410 Gone)
+-            if (err.statusCode === 410) {
+-              await supabase
+-                .from("push_subscriptions")
+-                .delete()
+-                .eq("endpoint", sub.endpoint);
+-            }
+-          }),
+-      ),
+-    );
++  if (!result.ok) {
++    return NextResponse.json({ error: result.error }, { status: 500 });
+   }
+-
+-  return NextResponse.json({ ok: true });
++  return NextResponse.json({ ok: true, pushed: result.pushed });
+ }
+diff --git a/src/app/api/recalculate-performance/route.ts b/src/app/api/recalculate-performance/route.ts
+index 669d836..5ed65f4 100644
+--- a/src/app/api/recalculate-performance/route.ts
++++ b/src/app/api/recalculate-performance/route.ts
+@@ -1,144 +1,81 @@
++// Recalculates a student's progress / certificate status on the server.
++//
++//  - A student can only recalculate THEMSELVES:   { batchId }
++//  - An admin can recalculate any student:         { studentId, batchId | assignmentId | quizId }
++//
++// Previously this route had no authentication and the admin grading page sent
++// a payload it did not understand, so grading never refreshed the result.
++
+ import { NextRequest, NextResponse } from 'next/server'
+ import { createClient } from '@/lib/supabase/server'
++import { createAdminClient } from '@/lib/supabase/admin'
++import { getAdminContext } from '@/lib/admin-auth'
++import { recalculatePerformance } from '@/lib/recalculate-performance'
+ 
+-export async function POST(req: NextRequest) {
+-  try {
+-    const supabase = await createClient()
+-    const { studentId, batchId } = await req.json()
+-
+-    if (!studentId || !batchId) {
+-      return NextResponse.json({ error: 'studentId and batchId are required' }, { status: 400 })
+-    }
+-
+-    // 1. Get enrollment
+-    const { data: enrollment, error: enrollError } = await supabase
+-      .from('enrollments')
+-      .select('id')
+-      .eq('student_id', studentId)
+-      .eq('batch_id', batchId)
+-      .single()
+-
+-    if (enrollError || !enrollment) {
+-      return NextResponse.json({ error: 'Enrollment not found' }, { status: 404 })
+-    }
+-
+-    // 2. Get all lectures in the batch
+-    const { data: lectures } = await supabase
+-      .from('lectures')
+-      .select('id')
+-      .eq('batch_id', batchId)
+-
+-    if (!lectures || lectures.length === 0) {
+-      return NextResponse.json({ updated: true, percent: 0 })
+-    }
+-
+-    const lectureIds = lectures.map(l => l.id)
+-
+-    // 3. Get all quizzes in this batch with total_marks
+-    const { data: quizzes } = await supabase
+-      .from('quizzes')
+-      .select('id, total_marks')
+-      .in('lecture_id', lectureIds)
++const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+ 
+-    // 4. Get all assignments in this batch with total_marks
+-    const { data: assignments } = await supabase
+-      .from('assignments')
+-      .select('id, total_marks')
+-      .in('lecture_id', lectureIds)
++function uuidOrNull(v: unknown): string | null {
++  return typeof v === 'string' && UUID.test(v) ? v : null
++}
+ 
+-    // 5. Get student's quiz submissions
+-    const quizIds = (quizzes ?? []).map(q => q.id)
+-    const { data: quizSubs } = quizIds.length > 0
+-      ? await supabase
+-          .from('quiz_submissions')
+-          .select('quiz_id, score')
+-          .eq('student_id', studentId)
+-          .in('quiz_id', quizIds)
+-      : { data: [] }
++export async function POST(req: NextRequest) {
++  const supabase = await createClient()
++  const {
++    data: { user },
++  } = await supabase.auth.getUser()
++  if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+ 
+-    // 6. Get student's graded assignment submissions
+-    const assignIds = (assignments ?? []).map(a => a.id)
+-    const { data: assignSubs } = assignIds.length > 0
+-      ? await supabase
+-          .from('assignment_submissions')
+-          .select('assignment_id, grade')
+-          .eq('student_id', studentId)
+-          .in('assignment_id', assignIds)
+-          .not('grade', 'is', null)
+-      : { data: [] }
++  let body: Record<string, unknown>
++  try {
++    body = await req.json()
++  } catch {
++    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
++  }
+ 
+-    // 7. Calculate total scored and total possible
+-    let totalScored = 0
+-    let totalPossible = 0
++  const admin = createAdminClient()
++  const isAdmin = (await getAdminContext()) !== null
+ 
+-    for (const quiz of quizzes ?? []) {
+-      if (!quiz.total_marks) continue // skip if instructor hasn't set marks yet
+-      const sub = (quizSubs ?? []).find(s => s.quiz_id === quiz.id)
+-      totalPossible += quiz.total_marks
+-      if (sub) totalScored += sub.score
+-    }
++  // Students are always limited to their own record.
++  const studentId = isAdmin ? uuidOrNull(body.studentId) : user.id
++  if (!studentId) {
++    return NextResponse.json({ error: 'studentId is required' }, { status: 400 })
++  }
+ 
+-    for (const assignment of assignments ?? []) {
+-      if (!assignment.total_marks) continue // skip if instructor hasn't set marks yet
+-      const sub = (assignSubs ?? []).find(s => s.assignment_id === assignment.id)
+-      if (!sub) continue // only count graded assignments
+-      totalPossible += assignment.total_marks
+-      totalScored += sub.grade ?? 0
++  let batchId = uuidOrNull(body.batchId)
++
++  if (!batchId && isAdmin) {
++    const assignmentId = uuidOrNull(body.assignmentId)
++    const quizId = uuidOrNull(body.quizId)
++    let lectureId: string | null = null
++
++    if (assignmentId) {
++      const { data } = await admin
++        .from('assignments').select('lecture_id').eq('id', assignmentId).maybeSingle()
++      lectureId = data?.lecture_id ?? null
++    } else if (quizId) {
++      const { data } = await admin
++        .from('quizzes').select('lecture_id').eq('id', quizId).maybeSingle()
++      lectureId = data?.lecture_id ?? null
+     }
+-
+-    // 8. Calculate overall percent
+-    const overallPercent = totalPossible > 0
+-      ? Math.round((totalScored / totalPossible) * 100)
+-      : 0
+-
+-    // Certificate unlocked when student scores ≥ 50% overall
+-    const certificateUnlocked = overallPercent >= 50
+-
+-    // 9. Upsert performance record
+-    const { error: perfError } = await supabase
+-      .from('performance')
+-      .update({
+-        overall_percent: overallPercent,
+-        certificate_unlocked: certificateUnlocked,
+-        updated_at: new Date().toISOString(),
+-      })
+-      .eq('enrollment_id', enrollment.id)
+-
+-    if (perfError) {
+-      console.error('Performance update error:', perfError)
+-      return NextResponse.json({ error: 'Failed to update performance' }, { status: 500 })
++    if (lectureId) {
++      const { data } = await admin
++        .from('lectures').select('batch_id').eq('id', lectureId).maybeSingle()
++      batchId = data?.batch_id ?? null
+     }
++  }
+ 
+-    console.log('DEBUG recalculate-performance:', {
+-      enrollmentId: enrollment.id,
+-      lectureIds,
+-      quizCount: (quizzes ?? []).length,
+-      assignCount: (assignments ?? []).length,
+-      quizSubCount: (quizSubs ?? []).length,
+-      assignSubCount: (assignSubs ?? []).length,
+-      totalScored,
+-      totalPossible,
+-      overallPercent,
+-      certificateUnlocked,
+-      perfError,
+-    })
++  if (!batchId) {
++    return NextResponse.json({ error: 'Could not determine batch' }, { status: 400 })
++  }
+ 
+-    return NextResponse.json({
+-      updated: true,
+-      percent: overallPercent,
+-      certificate_unlocked: certificateUnlocked,
+-      totalScored,
+-      totalPossible,
+-      debug: {
+-        enrollmentId: enrollment.id,
+-        quizCount: (quizzes ?? []).length,
+-        assignCount: (assignments ?? []).length,
+-        quizSubCount: (quizSubs ?? []).length,
+-        assignSubCount: (assignSubs ?? []).length,
+-      }
+-    })
+-  } catch (err) {
+-    console.error('recalculate-performance error:', err)
+-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
++  const result = await recalculatePerformance(admin, studentId, batchId)
++  if (!result) {
++    return NextResponse.json({ error: 'Nothing to update' }, { status: 404 })
+   }
+-}
+\ No newline at end of file
++
++  return NextResponse.json({
++    updated: true,
++    percent: result.percent,
++    certificate_unlocked: result.certificateUnlocked,
++  })
++}
+diff --git a/src/app/dashboard/lectures/[lectureId]/page.tsx b/src/app/dashboard/lectures/[lectureId]/page.tsx
+index cb3ee07..761c6a6 100644
+--- a/src/app/dashboard/lectures/[lectureId]/page.tsx
++++ b/src/app/dashboard/lectures/[lectureId]/page.tsx
+@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
+ import { useParams } from 'next/navigation'
+ import { createClient } from '@/lib/supabase/client'
+ import Link from 'next/link'
+-import { recalculatePerformance } from '@/lib/recalculate-performance'
++import { safeHttpUrl } from '@/lib/utils'
+ import type { Lecture, Quiz, QuizSubmission, Assignment, AssignmentSubmission } from '@/types'
+ 
+ function getEmbedUrl(url: string): string | null {
+@@ -87,6 +87,19 @@ export default function LecturePage() {
+       // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [lectureId])
+ 
++  // Progress and certificate status are computed on the server.
++  async function refreshPerformance(forBatchId: string) {
++    try {
++      await fetch('/api/recalculate-performance', {
++        method: 'POST',
++        headers: { 'Content-Type': 'application/json' },
++        body: JSON.stringify({ batchId: forBatchId }),
++      })
++    } catch (err) {
++      console.error('performance refresh failed', err)
++    }
++  }
++
+   async function submitQuiz() {
+     if (!quiz || !userId || !batchId) return
+     if (answers.includes(-1)) { alert('Please answer all questions before submitting.'); return }
+@@ -112,7 +125,7 @@ export default function LecturePage() {
+       return
+     }
+ 
+-if (batchId) await recalculatePerformance(supabase, userId, batchId)
++if (batchId) await refreshPerformance(batchId)
+ 
+     setQuizResult(score)
+     setQuizSubmitting(false)
+@@ -143,9 +156,7 @@ if (batchId) await recalculatePerformance(supabase, userId, batchId)
+     const { data } = await supabase.from('assignment_submissions')
+       .select('*').eq('assignment_id', assignment.id).eq('student_id', userId).single()
+     setAssignSub(data)
+-    if (batchId) await recalculatePerformance(supabase, userId, batchId)
+-setAssignDone(true)
+-setAssignSubmitting(false)
++    if (batchId) await refreshPerformance(batchId)
+     setAssignDone(true)
+     setAssignSubmitting(false)
+   }
+@@ -182,15 +193,22 @@ setAssignSubmitting(false)
+                 allowFullScreen
+               />
+             </div>
++          ) : safeHttpUrl(lecture.recording_url) ? (
++            <div className="p-6">
++              <a href={safeHttpUrl(lecture.recording_url)!} target="_blank" rel="noopener noreferrer"
++                className="inline-flex items-center gap-2 bg-forest-600 hover:bg-forest-700 text-white font-medium px-5 py-2.5 rounded-lg text-sm transition">
++                Open recording
++              </a>
++            </div>
+           ) : null}
+         </div>
+       )}
+ 
+       {/* PDF */}
+-      {lecture.pdf_url && (
++      {safeHttpUrl(lecture.pdf_url) && (
+         <div className="bg-white rounded-2xl border border-beige-300 p-6 shadow-sm">
+           <h3 className="font-semibold text-chocolate-700 mb-3">Notes & Resources</h3>
+-          <a href={lecture.pdf_url} target="_blank" rel="noopener noreferrer"
++          <a href={safeHttpUrl(lecture.pdf_url)!} target="_blank" rel="noopener noreferrer"
+             className="inline-flex items-center gap-2 bg-forest-600 hover:bg-forest-700 text-white font-medium px-5 py-2.5 rounded-lg text-sm transition">
+             Open PDF / Notes
+           </a>
+diff --git a/src/app/dashboard/page.tsx b/src/app/dashboard/page.tsx
+index 950dc5b..7c729c4 100644
+--- a/src/app/dashboard/page.tsx
++++ b/src/app/dashboard/page.tsx
+@@ -3,6 +3,7 @@
+ import { useEffect, useState, useCallback } from "react";
+ import { createClient } from "@/lib/supabase/client";
+ import Link from "next/link";
++import LiveSessions from "@/components/LiveSessions";
+ import type {
+   Enrollment,
+   Batch,
+@@ -301,19 +302,29 @@ export default function DashboardPage() {
+             />
+           </div>
+           <p className="text-xs text-forest-400 mt-2">
+-            {percent < 100
+-              ? `${50 - percent}% remaining to unlock your certificate`
+-              : "Course complete! Your certificate is ready."}
++            {certUnlocked
++              ? "Course complete! Your certificate is ready."
++              : "Complete every quiz and assignment to unlock your certificate."}
+           </p>
+         </div>
+       </div>
+ 
++      {/* Live sessions for every batch the student is enrolled in */}
++      <LiveSessions
++        batches={enrollments.map((e) => ({
++          id: e.batch_id,
++          label: `${e.batch.course.title} - ${e.batch.name}`,
++        }))}
++      />
++
+       {/* Certificate banner */}
+       {certUnlocked && (
+         <div className="bg-yellow-50 border border-yellow-300 rounded-2xl p-6 flex items-center justify-between gap-4 flex-wrap">
+           <div className="flex items-center gap-4">
+             <div className="w-12 h-12 bg-yellow-100 rounded-full flex items-center justify-center shrink-0">
+-              <span className="text-2xl">🎓</span>
++              <svg className="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
++                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
++              </svg>
+             </div>
+             <div>
+               <p className="font-bold text-chocolate-700">
+@@ -402,7 +413,7 @@ export default function DashboardPage() {
+                         )}
+                         {lecture.pdf_url && (
+                           <span className="text-xs text-chocolate-400">
+-                            📄 Notes
++                            Notes
+                           </span>
+                         )}
+                         {lecture.hasQuiz && (
+@@ -428,7 +439,7 @@ export default function DashboardPage() {
+                           >
+                             {lecture.assignmentSubmitted
+                               ? "✓ Assignment done"
+-                              : "📋 Assignment pending"}
++                              : "Assignment pending"}
+                           </span>
+                         )}
+                       </div>
+diff --git a/src/app/dashboard/performance/page.tsx b/src/app/dashboard/performance/page.tsx
+index fc4140c..2dff32f 100644
+--- a/src/app/dashboard/performance/page.tsx
++++ b/src/app/dashboard/performance/page.tsx
+@@ -200,7 +200,7 @@ export default function PerformancePage() {
+             onClick={handleDownload}
+             disabled={certLoading}
+             className="bg-beige-400 hover:bg-beige-300 disabled:opacity-60 text-chocolate-700 font-semibold px-8 py-3 rounded-xl transition">
+-            {certLoading ? 'Generating...' : '⬇ Download Certificate'}
++            {certLoading ? 'Generating...' : 'Download Certificate'}
+           </button>
+         </div>
+       ) : (
+diff --git a/src/app/layout.tsx b/src/app/layout.tsx
+index 9476c69..f924d04 100644
+--- a/src/app/layout.tsx
++++ b/src/app/layout.tsx
+@@ -28,7 +28,7 @@ export default function RootLayout({
+       <body
+         className={`${questrial.variable} font-sans bg-beige-100 text-chocolate-500`}
+       >
+-        <ServiceWorkerRegister /> {/* ← add this */}
++        <ServiceWorkerRegister />
+         {children}
+       </body>
+     </html>
+diff --git a/src/components/LiveSessions.tsx b/src/components/LiveSessions.tsx
+new file mode 100644
+index 0000000..0a44c36
+--- /dev/null
++++ b/src/components/LiveSessions.tsx
+@@ -0,0 +1,173 @@
++"use client";
++
++// Student dashboard card: upcoming live sessions (with join links) for every
++// batch the student is enrolled in. Row Level Security guarantees a student can
++// only ever read sessions of their own batches.
++
++import { useEffect, useMemo, useState } from "react";
++import { createClient } from "@/lib/supabase/client";
++import { safeHttpsUrl } from "@/lib/utils";
++
++interface Session {
++  id: string;
++  batch_id: string;
++  title: string;
++  meeting_url: string;
++  starts_at: string;
++  notes: string | null;
++}
++
++interface BatchRef {
++  id: string;
++  label: string;
++}
++
++const LIVE_WINDOW_MS = 3 * 3600_000; // a session counts as "live" for 3 hours
++
++function relativeStart(startMs: number, nowMs: number): string {
++  const diff = startMs - nowMs;
++  if (diff <= 0) return "Live now";
++  const mins = Math.round(diff / 60_000);
++  if (mins < 60) return `Starts in ${mins} min`;
++  const hours = Math.floor(mins / 60);
++  if (hours < 24) return `Starts in ${hours} h`;
++  const days = Math.floor(hours / 24);
++  return `Starts in ${days} day${days === 1 ? "" : "s"}`;
++}
++
++export default function LiveSessions({ batches }: { batches: BatchRef[] }) {
++  const supabase = useMemo(() => createClient(), []);
++  const [sessions, setSessions] = useState<Session[]>([]);
++  const [loaded, setLoaded] = useState(false);
++  const [reloadKey, setReloadKey] = useState(0);
++  const [now, setNow] = useState(() => Date.now());
++
++  const batchKey = batches.map((b) => b.id).join(",");
++  const labelById = useMemo(
++    () => new Map(batches.map((b) => [b.id, b.label])),
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++    [batchKey],
++  );
++
++  // Keep the countdown labels fresh.
++  useEffect(() => {
++    const t = setInterval(() => setNow(Date.now()), 30_000);
++    return () => clearInterval(t);
++  }, []);
++
++  // Load sessions, and reload when an admin adds / changes one.
++  useEffect(() => {
++    if (!batchKey) return;
++    let cancelled = false;
++    const cutoff = new Date(Date.now() - LIVE_WINDOW_MS).toISOString();
++    supabase
++      .from("batch_sessions")
++      .select("id, batch_id, title, meeting_url, starts_at, notes")
++      .in("batch_id", batchKey.split(","))
++      .gte("starts_at", cutoff)
++      .order("starts_at", { ascending: true })
++      .then(({ data }) => {
++        if (cancelled) return;
++        setSessions((data ?? []) as Session[]);
++        setLoaded(true);
++      });
++    return () => {
++      cancelled = true;
++    };
++  }, [supabase, batchKey, reloadKey]);
++
++  useEffect(() => {
++    const channel = supabase
++      .channel("student-batch-sessions")
++      .on(
++        "postgres_changes",
++        { event: "*", schema: "public", table: "batch_sessions" },
++        () => setReloadKey((k) => k + 1),
++      )
++      .subscribe();
++    return () => {
++      supabase.removeChannel(channel);
++    };
++  }, [supabase]);
++
++  if (batches.length === 0) return null;
++
++  return (
++    <section
++      aria-labelledby="live-sessions-heading"
++      className="bg-white rounded-2xl border border-beige-300 p-6"
++    >
++      <h3
++        id="live-sessions-heading"
++        className="text-lg font-bold text-chocolate-700 mb-4"
++      >
++        Live Sessions
++      </h3>
++
++      {!loaded ? (
++        <p className="text-sm text-chocolate-400">Loading...</p>
++      ) : sessions.length === 0 ? (
++        <p className="text-sm text-chocolate-400">
++          No upcoming sessions yet. You will be notified when a link is added.
++        </p>
++      ) : (
++        <ul className="space-y-3">
++          {sessions.map((s) => {
++            const startMs = new Date(s.starts_at).getTime();
++            const url = safeHttpsUrl(s.meeting_url);
++            const live = startMs <= now;
++            return (
++              <li
++                key={s.id}
++                className={`rounded-xl border p-4 flex items-start justify-between gap-4 flex-wrap ${
++                  live
++                    ? "border-forest-400 bg-forest-50"
++                    : "border-beige-300 bg-beige-50"
++                }`}
++              >
++                <div className="min-w-0">
++                  <p className="font-semibold text-chocolate-700">{s.title}</p>
++                  {batches.length > 1 && (
++                    <p className="text-xs text-chocolate-400 mt-0.5">
++                      {labelById.get(s.batch_id)}
++                    </p>
++                  )}
++                  <p className="text-sm text-chocolate-500 mt-1">
++                    {new Date(s.starts_at).toLocaleString("en-GB", {
++                      weekday: "short",
++                      day: "numeric",
++                      month: "short",
++                      hour: "numeric",
++                      minute: "2-digit",
++                      hour12: true,
++                    })}
++                    <span
++                      className={`ml-2 text-xs font-semibold ${live ? "text-forest-700" : "text-chocolate-400"}`}
++                    >
++                      {relativeStart(startMs, now)}
++                    </span>
++                  </p>
++                  {s.notes && (
++                    <p className="text-xs text-chocolate-500 mt-2 whitespace-pre-wrap">
++                      {s.notes}
++                    </p>
++                  )}
++                </div>
++                {url && (
++                  <a
++                    href={url}
++                    target="_blank"
++                    rel="noopener noreferrer"
++                    className="shrink-0 bg-forest-600 hover:bg-forest-700 text-white text-sm font-semibold px-5 py-2.5 rounded-xl transition"
++                  >
++                    Join session
++                  </a>
++                )}
++              </li>
++            );
++          })}
++        </ul>
++      )}
++    </section>
++  );
++}
+diff --git a/src/components/NotificationBell.tsx b/src/components/NotificationBell.tsx
+index 7a734fb..a711407 100644
+--- a/src/components/NotificationBell.tsx
++++ b/src/components/NotificationBell.tsx
+@@ -4,6 +4,7 @@
+ 
+ import { useEffect, useRef, useState } from "react";
+ import { createClient } from "@/lib/supabase/client";
++import { safeInternalPath } from "@/lib/utils";
+ 
+ type Notification = {
+   id: string;
+@@ -64,30 +65,20 @@ export default function NotificationBell({ userId }: { userId: string }) {
+     return () => document.removeEventListener("mousedown", handler);
+   }, []);
+ 
++  // Read state is written through database functions that append this user's id
++  // atomically, so two students marking the same notification at once cannot
++  // overwrite each other (the old code replaced the whole read_by array).
+   async function markRead(id: string, readBy: string[]) {
+     if (readBy.includes(userId)) return;
+-    const updated = [...readBy, userId];
+-    await supabase
+-      .from("notifications")
+-      .update({ read_by: updated })
+-      .eq("id", id);
+     setNotifications((prev) =>
+-      prev.map((n) => (n.id === id ? { ...n, read_by: updated } : n)),
++      prev.map((n) =>
++        n.id === id ? { ...n, read_by: [...n.read_by, userId] } : n,
++      ),
+     );
++    await supabase.rpc("mark_notification_read", { p_id: id });
+   }
+ 
+   async function markAllRead() {
+-    const unreadItems = notifications.filter(
+-      (n) => !n.read_by.includes(userId),
+-    );
+-    await Promise.all(
+-      unreadItems.map((n) =>
+-        supabase
+-          .from("notifications")
+-          .update({ read_by: [...n.read_by, userId] })
+-          .eq("id", n.id),
+-      ),
+-    );
+     setNotifications((prev) =>
+       prev.map((n) =>
+         n.read_by.includes(userId)
+@@ -95,12 +86,22 @@ export default function NotificationBell({ userId }: { userId: string }) {
+           : { ...n, read_by: [...n.read_by, userId] },
+       ),
+     );
++    await supabase.rpc("mark_all_notifications_read");
+   }
+ 
+-  const ICONS: Record<string, string> = {
+-    lecture: "🎓",
+-    announcement: "📢",
+-    general: "🔔",
++  const ICON_PATHS: Record<string, string> = {
++    // academic cap
++    lecture:
++      "M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z",
++    // megaphone
++    announcement:
++      "M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z",
++    // video camera
++    session:
++      "M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z",
++    // bell
++    general:
++      "M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9",
+   };
+ 
+   return (
+@@ -163,13 +164,27 @@ export default function NotificationBell({ userId }: { userId: string }) {
+                   key={n.id}
+                   onClick={() => {
+                     markRead(n.id, n.read_by);
+-                    if (n.link) window.location.href = n.link;
++                    const target = safeInternalPath(n.link);
++                    if (target) window.location.href = target;
+                   }}
+                   className={`px-4 py-3 cursor-pointer hover:bg-beige-50 transition ${isUnread ? "bg-forest-50" : ""}`}
+                 >
+                   <div className="flex items-start gap-3">
+-                    <span className="text-base mt-0.5 shrink-0">
+-                      {ICONS[n.type] ?? "🔔"}
++                    <span className="mt-0.5 shrink-0 w-7 h-7 rounded-full bg-forest-100 text-forest-700 flex items-center justify-center">
++                      <svg
++                        className="h-4 w-4"
++                        fill="none"
++                        viewBox="0 0 24 24"
++                        stroke="currentColor"
++                        aria-hidden="true"
++                      >
++                        <path
++                          strokeLinecap="round"
++                          strokeLinejoin="round"
++                          strokeWidth={2}
++                          d={ICON_PATHS[n.type] ?? ICON_PATHS.general}
++                        />
++                      </svg>
+                     </span>
+                     <div className="flex-1 min-w-0">
+                       <p
+diff --git a/src/components/RegistrationModal.tsx b/src/components/RegistrationModal.tsx
+index e80872a..71ea514 100644
+--- a/src/components/RegistrationModal.tsx
++++ b/src/components/RegistrationModal.tsx
+@@ -2,6 +2,7 @@
+ 
+ import { useEffect, useState } from "react";
+ import { createClient } from "@/lib/supabase/client";
++import { safeHttpUrl } from "@/lib/utils";
+ 
+ export type ModalCourseKey =
+   | "workshop"
+@@ -58,7 +59,7 @@ function FileUploadZone({
+       />
+       {file ? (
+         <div className="space-y-1">
+-          <p className="text-sm font-medium text-forest-700">✓ {file.name}</p>
++          <p className="text-sm font-medium text-forest-700">{file.name}</p>
+           <p className="text-xs text-forest-500">Click to change</p>
+         </div>
+       ) : (
+@@ -198,13 +199,30 @@ export default function RegistrationModal({
+       ? `₨${baseFee.toLocaleString()} (under 16 rate)`
+       : `₨${fee.toLocaleString()}`;
+ 
+-  async function uploadFile(file: File, path: string): Promise<string> {
++  // Uploads go to a random, unguessable path and never overwrite an existing
++  // file. The storage PATH is saved (not a public URL); admins open the file
++  // through a short-lived signed URL on the Registrations page.
++  async function uploadFile(
++    file: File,
++    folder: "receipts" | "id-proofs",
++  ): Promise<string> {
++    const EXT_BY_TYPE: Record<string, string> = {
++      "image/jpeg": "jpg",
++      "image/png": "png",
++      "image/webp": "webp",
++      "application/pdf": "pdf",
++    };
++    const ext = EXT_BY_TYPE[file.type];
++    if (!ext) throw new Error("Please upload a JPG, PNG, WebP or PDF file.");
++    if (file.size > 5 * 1024 * 1024) {
++      throw new Error("That file is too large. The limit is 5 MB.");
++    }
++    const path = `${folder}/${courseKey}-${crypto.randomUUID()}.${ext}`;
+     const { error } = await supabase.storage
+       .from("registrations")
+-      .upload(path, file, { upsert: true });
+-    if (error) throw new Error(error.message);
+-    const { data } = supabase.storage.from("registrations").getPublicUrl(path);
+-    return data.publicUrl;
++      .upload(path, file, { upsert: false, contentType: file.type });
++    if (error) throw new Error("Upload failed. Please try again.");
++    return path;
+   }
+ 
+   async function handleSubmit(e: React.FormEvent) {
+@@ -215,7 +233,6 @@ export default function RegistrationModal({
+     try {
+       let receipt_url: string | null = null;
+       let id_proof_url: string | null = null;
+-      const ts = String(performance.now()).replace(".", "");
+ 
+       // Upload receipt for paid path
+       if (!isWaitlist && !isWorkshop && form.can_afford === "yes") {
+@@ -224,11 +241,7 @@ export default function RegistrationModal({
+           setStatus("error");
+           return;
+         }
+-        const ext = receiptFile.name.split(".").pop();
+-        receipt_url = await uploadFile(
+-          receiptFile,
+-          `receipts/${courseKey}-${ts}.${ext}`,
+-        );
++        receipt_url = await uploadFile(receiptFile, "receipts");
+ 
+         // B-Form only for beginner under 16
+         if (isBeginner && form.age_group === "under_16") {
+@@ -237,11 +250,7 @@ export default function RegistrationModal({
+             setStatus("error");
+             return;
+           }
+-          const idExt = idFile.name.split(".").pop();
+-          id_proof_url = await uploadFile(
+-            idFile,
+-            `id-proofs/${courseKey}-${ts}.${idExt}`,
+-          );
++          id_proof_url = await uploadFile(idFile, "id-proofs");
+         }
+       }
+ 
+@@ -399,18 +408,18 @@ export default function RegistrationModal({
+                   : "Registration received!"}
+             </p>
+             {isWorkshop ? (
+-              workshopLink ? (
++              safeHttpUrl(workshopLink) ? (
+                 <div className="mt-3 space-y-3">
+                   <p className="text-sm text-chocolate-600">
+                     Join the WhatsApp group for this session:
+                   </p>
+                   <a
+-                    href={workshopLink}
++                    href={safeHttpUrl(workshopLink) ?? undefined}
+                     target="_blank"
+                     rel="noopener noreferrer"
+                     className="inline-flex items-center gap-2 bg-forest-600 hover:bg-forest-700 text-white font-semibold px-6 py-2.5 rounded-xl transition text-sm"
+                   >
+-                    Join WhatsApp Group →
++                    Join WhatsApp Group
+                   </a>
+                 </div>
+               ) : (
+@@ -750,7 +759,7 @@ export default function RegistrationModal({
+                           id="receipt-upload"
+                           file={receiptFile}
+                           onFile={setReceiptFile}
+-                          accept="image/*,application/pdf"
++                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                           label="Upload payment screenshot"
+                           hint="JPG, PNG, or PDF · Max 10 MB"
+                         />
+@@ -772,7 +781,7 @@ export default function RegistrationModal({
+                           id="id-upload"
+                           file={idFile}
+                           onFile={setIdFile}
+-                          accept="image/*,application/pdf"
++                          accept="image/jpeg,image/png,image/webp,application/pdf"
+                           label="Upload B-Form or Smart Card"
+                           hint="JPG, PNG, or PDF · Max 10 MB"
+                         />
+diff --git a/src/components/SendNotificationForm.tsx b/src/components/SendNotificationForm.tsx
+index bc14249..c3f0341 100644
+--- a/src/components/SendNotificationForm.tsx
++++ b/src/components/SendNotificationForm.tsx
+@@ -1,5 +1,5 @@
+ // src/components/admin/SendNotificationForm.tsx
+-// Add this to the admin dashboard — lectures upload page, announcements, etc.
++// Broadcast an announcement to every student from the admin overview page.
+ "use client";
+ 
+ import { useState } from "react";
+@@ -62,9 +62,9 @@ export default function SendNotificationForm({
+               onChange={(e) => set("type", e.target.value)}
+               className="w-full px-3 py-2 rounded-xl border border-beige-200 bg-beige-50 text-sm text-chocolate-700 focus:outline-none focus:ring-2 focus:ring-forest-400"
+             >
+-              <option value="lecture">🎓 New Lecture</option>
+-              <option value="announcement">📢 Announcement</option>
+-              <option value="general">🔔 General</option>
++              <option value="lecture">New Lecture</option>
++              <option value="announcement">Announcement</option>
++              <option value="general">General</option>
+             </select>
+           </div>
+           <div>
+@@ -76,7 +76,7 @@ export default function SendNotificationForm({
+               type="text"
+               value={form.link}
+               onChange={(e) => set("link", e.target.value)}
+-              placeholder="/dashboard/lectures"
++              placeholder="/dashboard"
+               className="w-full px-3 py-2 rounded-xl border border-beige-200 bg-beige-50 text-sm text-chocolate-700 focus:outline-none focus:ring-2 focus:ring-forest-400"
+             />
+           </div>
+@@ -118,7 +118,7 @@ export default function SendNotificationForm({
+           {status === "loading"
+             ? "Sending…"
+             : status === "success"
+-              ? "✓ Sent!"
++              ? "Sent"
+               : "Send to All Students"}
+         </button>
+         {status === "error" && (
+diff --git a/src/components/admin/BatchSessionsTab.tsx b/src/components/admin/BatchSessionsTab.tsx
+new file mode 100644
+index 0000000..e296f67
+--- /dev/null
++++ b/src/components/admin/BatchSessionsTab.tsx
+@@ -0,0 +1,373 @@
++"use client";
++
++// Admin tab: add / edit / remove the live-session meeting links of one batch.
++// Adding (or changing the link or time of) a session notifies every student
++// enrolled in the batch, in the bell and as a browser push.
++
++import { useEffect, useMemo, useState } from "react";
++import { createClient } from "@/lib/supabase/client";
++import { safeHttpsUrl } from "@/lib/utils";
++
++interface BatchSession {
++  id: string;
++  batch_id: string;
++  title: string;
++  meeting_url: string;
++  starts_at: string;
++  notes: string | null;
++}
++
++interface FormState {
++  title: string;
++  startsAt: string; // value of <input type="datetime-local">
++  meetingUrl: string;
++  notes: string;
++}
++
++const EMPTY_FORM: FormState = { title: "", startsAt: "", meetingUrl: "", notes: "" };
++
++function toInputValue(iso: string): string {
++  const d = new Date(iso);
++  const pad = (n: number) => String(n).padStart(2, "0");
++  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
++}
++
++function formatWhen(iso: string): string {
++  return new Date(iso).toLocaleString("en-GB", {
++    weekday: "short",
++    day: "numeric",
++    month: "short",
++    year: "numeric",
++    hour: "numeric",
++    minute: "2-digit",
++    hour12: true,
++  });
++}
++
++function hostOf(url: string): string {
++  try {
++    return new URL(url).host;
++  } catch {
++    return url;
++  }
++}
++
++export default function BatchSessionsTab({ batchId }: { batchId: string }) {
++  const supabase = useMemo(() => createClient(), []);
++  const [sessions, setSessions] = useState<BatchSession[]>([]);
++  const [loading, setLoading] = useState(true);
++  const [reloadKey, setReloadKey] = useState(0);
++
++  const [showForm, setShowForm] = useState(false);
++  const [editingId, setEditingId] = useState<string | null>(null);
++  const [form, setForm] = useState<FormState>(EMPTY_FORM);
++  const [saving, setSaving] = useState(false);
++  const [error, setError] = useState("");
++  const [notice, setNotice] = useState("");
++
++  useEffect(() => {
++    let cancelled = false;
++    supabase
++      .from("batch_sessions")
++      .select("id, batch_id, title, meeting_url, starts_at, notes")
++      .eq("batch_id", batchId)
++      .order("starts_at", { ascending: false })
++      .then(({ data }) => {
++        if (cancelled) return;
++        setSessions((data ?? []) as BatchSession[]);
++        setLoading(false);
++      });
++    return () => {
++      cancelled = true;
++    };
++  }, [supabase, batchId, reloadKey]);
++
++  function openNew() {
++    setEditingId(null);
++    setForm(EMPTY_FORM);
++    setError("");
++    setNotice("");
++    setShowForm(true);
++  }
++
++  function openEdit(s: BatchSession) {
++    setEditingId(s.id);
++    setForm({
++      title: s.title,
++      startsAt: toInputValue(s.starts_at),
++      meetingUrl: s.meeting_url,
++      notes: s.notes ?? "",
++    });
++    setError("");
++    setNotice("");
++    setShowForm(true);
++  }
++
++  function closeForm() {
++    setShowForm(false);
++    setEditingId(null);
++    setForm(EMPTY_FORM);
++    setError("");
++  }
++
++  async function handleSubmit(e: React.FormEvent) {
++    e.preventDefault();
++    setError("");
++    setNotice("");
++
++    if (!safeHttpsUrl(form.meetingUrl)) {
++      setError("The meeting link must be a valid https:// URL.");
++      return;
++    }
++    const when = new Date(form.startsAt);
++    if (Number.isNaN(when.getTime())) {
++      setError("Choose the session date and time.");
++      return;
++    }
++
++    setSaving(true);
++    try {
++      const res = await fetch("/api/admin/batch-sessions", {
++        method: editingId ? "PATCH" : "POST",
++        headers: { "Content-Type": "application/json" },
++        body: JSON.stringify({
++          ...(editingId ? { id: editingId } : { batchId }),
++          title: form.title,
++          meetingUrl: form.meetingUrl,
++          startsAt: when.toISOString(),
++          notes: form.notes,
++        }),
++      });
++      const data = await res.json().catch(() => ({}));
++      if (!res.ok) {
++        setError(data.error || "Could not save the session.");
++        return;
++      }
++      setNotice(
++        editingId
++          ? data.notified
++            ? "Session updated. Students in this batch were notified of the change."
++            : "Session updated."
++          : data.notified
++            ? "Session added. Every student in this batch has been notified."
++            : "Session added, but the notification could not be sent.",
++      );
++      closeForm();
++      setReloadKey((k) => k + 1);
++    } catch {
++      setError("Network error. Please try again.");
++    } finally {
++      setSaving(false);
++    }
++  }
++
++  async function handleDelete(id: string) {
++    if (!confirm("Delete this session link? Students will no longer see it.")) return;
++    setNotice("");
++    const res = await fetch("/api/admin/batch-sessions", {
++      method: "DELETE",
++      headers: { "Content-Type": "application/json" },
++      body: JSON.stringify({ id }),
++    });
++    if (!res.ok) {
++      const data = await res.json().catch(() => ({}));
++      setError(data.error || "Could not delete the session.");
++      return;
++    }
++    setReloadKey((k) => k + 1);
++  }
++
++  const now = Date.now();
++  const inputClass =
++    "w-full px-4 py-2.5 rounded-lg border border-beige-400 focus:ring-2 focus:ring-forest-500 outline-none text-sm bg-beige-100";
++
++  return (
++    <div className="space-y-4">
++      <div className="flex items-center justify-between gap-4">
++        <p className="text-sm text-chocolate-500">
++          Add the meeting link for each live session. Students in this batch are
++          notified as soon as a link is added.
++        </p>
++        <button
++          onClick={openNew}
++          className="shrink-0 bg-forest-600 hover:bg-forest-700 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
++        >
++          Add Session
++        </button>
++      </div>
++
++      {notice && (
++        <div className="bg-forest-50 border border-forest-200 text-forest-700 text-sm px-4 py-3 rounded-lg">
++          {notice}
++        </div>
++      )}
++      {error && !showForm && (
++        <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg">
++          {error}
++        </div>
++      )}
++
++      {showForm && (
++        <form
++          onSubmit={handleSubmit}
++          className="bg-white rounded-xl border border-beige-300 p-5 space-y-4"
++        >
++          <h4 className="font-semibold text-chocolate-700">
++            {editingId ? "Edit Session" : "New Session"}
++          </h4>
++
++          {error && (
++            <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg">
++              {error}
++            </div>
++          )}
++
++          <div>
++            <label className="block text-sm font-medium text-chocolate-700 mb-1">
++              Session title <span className="text-red-500">*</span>
++            </label>
++            <input
++              required
++              maxLength={150}
++              type="text"
++              value={form.title}
++              onChange={(e) => setForm({ ...form, title: e.target.value })}
++              className={inputClass}
++              placeholder="e.g. Week 3: CSS Flexbox live class"
++            />
++          </div>
++
++          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
++            <div>
++              <label className="block text-sm font-medium text-chocolate-700 mb-1">
++                Date and time <span className="text-red-500">*</span>
++              </label>
++              <input
++                required
++                type="datetime-local"
++                value={form.startsAt}
++                onChange={(e) => setForm({ ...form, startsAt: e.target.value })}
++                className={inputClass}
++              />
++            </div>
++            <div>
++              <label className="block text-sm font-medium text-chocolate-700 mb-1">
++                Meeting link <span className="text-red-500">*</span>
++              </label>
++              <input
++                required
++                type="url"
++                maxLength={2048}
++                value={form.meetingUrl}
++                onChange={(e) => setForm({ ...form, meetingUrl: e.target.value })}
++                className={inputClass}
++                placeholder="https://meet.google.com/abc-defg-hij"
++              />
++            </div>
++          </div>
++
++          <div>
++            <label className="block text-sm font-medium text-chocolate-700 mb-1">
++              Notes for students{" "}
++              <span className="font-normal text-chocolate-400">(optional)</span>
++            </label>
++            <textarea
++              rows={2}
++              maxLength={500}
++              value={form.notes}
++              onChange={(e) => setForm({ ...form, notes: e.target.value })}
++              className={inputClass + " resize-none"}
++              placeholder="e.g. Keep your camera on. Bring your laptop."
++            />
++          </div>
++
++          <div className="flex gap-3">
++            <button
++              type="submit"
++              disabled={saving}
++              className="bg-forest-600 hover:bg-forest-700 disabled:opacity-60 text-white text-sm font-medium px-5 py-2.5 rounded-lg transition"
++            >
++              {saving
++                ? "Saving..."
++                : editingId
++                  ? "Save Changes"
++                  : "Add and Notify Students"}
++            </button>
++            <button
++              type="button"
++              onClick={closeForm}
++              className="bg-beige-200 text-chocolate-700 text-sm font-medium px-4 py-2.5 rounded-lg transition"
++            >
++              Cancel
++            </button>
++          </div>
++        </form>
++      )}
++
++      <div className="space-y-3">
++        {loading ? (
++          <div className="py-10 text-center text-chocolate-500 text-sm">
++            Loading sessions...
++          </div>
++        ) : sessions.length === 0 ? (
++          <div className="bg-white rounded-2xl border border-beige-300 py-12 text-center text-chocolate-500 text-sm">
++            No sessions yet.
++          </div>
++        ) : (
++          sessions.map((s) => {
++            const upcoming = new Date(s.starts_at).getTime() >= now - 3 * 3600_000;
++            return (
++              <div
++                key={s.id}
++                className="bg-white rounded-xl border border-beige-300 p-5 flex items-start justify-between gap-4"
++              >
++                <div className="min-w-0">
++                  <div className="flex items-center gap-2 flex-wrap">
++                    <p className="font-semibold text-chocolate-700">{s.title}</p>
++                    <span
++                      className={`text-xs px-2 py-0.5 rounded-full font-medium ${upcoming ? "bg-forest-100 text-forest-700" : "bg-beige-200 text-chocolate-500"}`}
++                    >
++                      {upcoming ? "Upcoming" : "Past"}
++                    </span>
++                  </div>
++                  <p className="text-sm text-chocolate-500 mt-1">
++                    {formatWhen(s.starts_at)}
++                  </p>
++                  {safeHttpsUrl(s.meeting_url) && (
++                    <a
++                      href={safeHttpsUrl(s.meeting_url)!}
++                      target="_blank"
++                      rel="noopener noreferrer"
++                      className="text-sm text-forest-600 hover:underline break-all"
++                    >
++                      {hostOf(s.meeting_url)}
++                    </a>
++                  )}
++                  {s.notes && (
++                    <p className="text-xs text-chocolate-400 mt-2 whitespace-pre-wrap">
++                      {s.notes}
++                    </p>
++                  )}
++                </div>
++                <div className="flex gap-3 shrink-0">
++                  <button
++                    onClick={() => openEdit(s)}
++                    className="text-forest-600 hover:underline text-sm font-medium"
++                  >
++                    Edit
++                  </button>
++                  <button
++                    onClick={() => handleDelete(s.id)}
++                    className="text-red-500 hover:text-red-700 text-sm font-medium"
++                  >
++                    Delete
++                  </button>
++                </div>
++              </div>
++            );
++          })
++        )}
++      </div>
++    </div>
++  );
++}
+diff --git a/src/lib/admin-auth.ts b/src/lib/admin-auth.ts
+new file mode 100644
+index 0000000..c5e88d2
+--- /dev/null
++++ b/src/lib/admin-auth.ts
+@@ -0,0 +1,73 @@
++import 'server-only'
++import { NextResponse } from 'next/server'
++import { createClient } from '@/lib/supabase/server'
++import type { PermissionKey } from '@/app/hooks/useAdminRole'
++
++export interface AdminContext {
++  userId: string
++  adminRole: 'super_admin' | 'sub_admin'
++  permissions: Record<string, boolean>
++}
++
++/**
++ * Resolves the signed-in admin from the session cookie. Returns null when
++ * nobody is signed in or the user is not an admin.
++ */
++export async function getAdminContext(): Promise<AdminContext | null> {
++  const supabase = await createClient()
++  const {
++    data: { user },
++  } = await supabase.auth.getUser()
++  if (!user) return null
++
++  const { data: profile } = await supabase
++    .from('profiles')
++    .select('role, admin_role, permissions')
++    .eq('id', user.id)
++    .single()
++
++  if (profile?.role !== 'admin') return null
++
++  return {
++    userId: user.id,
++    // Same default as the admin UI (useAdminRole) so behaviour stays consistent.
++    adminRole: (profile.admin_role as AdminContext['adminRole']) ?? 'super_admin',
++    permissions: (profile.permissions as Record<string, boolean>) ?? {},
++  }
++}
++
++export function adminCan(ctx: AdminContext, permission: PermissionKey): boolean {
++  return ctx.adminRole === 'super_admin' || ctx.permissions[permission] === true
++}
++
++/**
++ * Use at the top of an admin-only route handler:
++ *
++ *   const auth = await requireAdmin('manage_students')
++ *   if (!auth.ok) return auth.response
++ */
++export async function requireAdmin(
++  permission?: PermissionKey,
++): Promise<
++  { ok: true; ctx: AdminContext } | { ok: false; response: NextResponse }
++> {
++  const supabase = await createClient()
++  const {
++    data: { user },
++  } = await supabase.auth.getUser()
++  if (!user) {
++    return {
++      ok: false,
++      response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
++    }
++  }
++
++  const ctx = await getAdminContext()
++  if (!ctx || (permission && !adminCan(ctx, permission))) {
++    return {
++      ok: false,
++      response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }),
++    }
++  }
++  return { ok: true, ctx }
++}
+diff --git a/src/lib/notifications.ts b/src/lib/notifications.ts
+new file mode 100644
+index 0000000..087c44a
+--- /dev/null
++++ b/src/lib/notifications.ts
+@@ -0,0 +1,129 @@
++import 'server-only'
++import * as webpush from 'web-push'
++import { createAdminClient } from '@/lib/supabase/admin'
++import { safeInternalPath } from '@/lib/utils'
++
++export const NOTIFICATION_TYPES = [
++  'lecture',
++  'announcement',
++  'general',
++  'session',
++] as const
++export type NotificationType = (typeof NOTIFICATION_TYPES)[number]
++
++export interface SendNotificationInput {
++  title: string
++  body: string
++  type?: NotificationType
++  /** Same-site path such as /dashboard. Anything else is dropped. */
++  link?: string | null
++  /** When set, only students enrolled in this batch can see / receive it. */
++  batchId?: string | null
++}
++
++export type SendNotificationResult =
++  | { ok: true; pushed: number; recipients: number | null }
++  | { ok: false; error: string }
++
++let vapidReady: boolean | null = null
++
++function initWebPush(): boolean {
++  if (vapidReady !== null) return vapidReady
++  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY
++  const privateKey = process.env.VAPID_PRIVATE_KEY
++  if (!publicKey || !privateKey) {
++    vapidReady = false
++    return false
++  }
++  webpush.setVapidDetails('mailto:rasekh.pk@gmail.com', publicKey, privateKey)
++  vapidReady = true
++  return true
++}
++
++/**
++ * Stores an in-app notification (picked up live by the bell through Supabase
++ * Realtime) and sends a Web Push message to the matching subscribers.
++ *
++ * Runs with the service role, so callers MUST authorize the request first.
++ */
++export async function sendNotification(
++  input: SendNotificationInput,
++): Promise<SendNotificationResult> {
++  const title = input.title.trim().slice(0, 120)
++  const body = input.body.trim().slice(0, 500)
++  const type: NotificationType = NOTIFICATION_TYPES.includes(
++    input.type as NotificationType,
++  )
++    ? (input.type as NotificationType)
++    : 'general'
++  const link = safeInternalPath(input.link) ?? null
++  const batchId = input.batchId ?? null
++
++  if (!title || !body) return { ok: false, error: 'title and body are required' }
++
++  const admin = createAdminClient()
++
++  const { error: insertError } = await admin.from('notifications').insert({
++    title,
++    body,
++    type,
++    link,
++    batch_id: batchId,
++  })
++  if (insertError) {
++    console.error('[notifications] insert failed', insertError.message)
++    return { ok: false, error: 'Could not save the notification' }
++  }
++
++  // Work out who should get the browser push.
++  let studentIds: string[] | null = null
++  if (batchId) {
++    const { data: enrolled } = await admin
++      .from('enrollments')
++      .select('student_id')
++      .eq('batch_id', batchId)
++    studentIds = (enrolled ?? []).map((e) => e.student_id as string)
++  }
++
++  if (!initWebPush() || (studentIds && studentIds.length === 0)) {
++    return { ok: true, pushed: 0, recipients: studentIds?.length ?? null }
++  }
++
++  let subsQuery = admin
++    .from('push_subscriptions')
++    .select('endpoint, p256dh, auth')
++  if (studentIds) subsQuery = subsQuery.in('user_id', studentIds)
++  const { data: subs } = await subsQuery
++
++  const payload = JSON.stringify({ title, body, link })
++  const expired: string[] = []
++  let pushed = 0
++
++  const CHUNK = 50
++  for (let i = 0; i < (subs?.length ?? 0); i += CHUNK) {
++    const chunk = subs!.slice(i, i + CHUNK)
++    await Promise.allSettled(
++      chunk.map(async (sub) => {
++        try {
++          await webpush.sendNotification(
++            {
++              endpoint: sub.endpoint,
++              keys: { p256dh: sub.p256dh, auth: sub.auth },
++            },
++            payload,
++          )
++          pushed += 1
++        } catch (err) {
++          const status = (err as { statusCode?: number }).statusCode
++          if (status === 404 || status === 410) expired.push(sub.endpoint)
++        }
++      }),
++    )
++  }
++
++  if (expired.length > 0) {
++    await admin.from('push_subscriptions').delete().in('endpoint', expired)
++  }
++
++  return { ok: true, pushed, recipients: studentIds?.length ?? null }
++}
+diff --git a/src/lib/recalculate-performance.ts b/src/lib/recalculate-performance.ts
+index f6a2890..58f5593 100644
+--- a/src/lib/recalculate-performance.ts
++++ b/src/lib/recalculate-performance.ts
+@@ -4,7 +4,7 @@ export async function recalculatePerformance(
+   supabase: SupabaseClient,
+   studentId: string,
+   batchId: string
+-) {
++): Promise<{ percent: number; certificateUnlocked: boolean } | null> {
+   // 1. Get enrollment
+   const { data: enrollment } = await supabase
+     .from('enrollments')
+@@ -13,7 +13,7 @@ export async function recalculatePerformance(
+     .eq('batch_id', batchId)
+     .single()
+ 
+-  if (!enrollment) return
++  if (!enrollment) return null
+ 
+   // 2. Get all lecture IDs in batch
+   const { data: lectures } = await supabase
+@@ -21,7 +21,7 @@ export async function recalculatePerformance(
+     .select('id')
+     .eq('batch_id', batchId)
+ 
+-  if (!lectures || lectures.length === 0) return
++  if (!lectures || lectures.length === 0) return null
+   const lectureIds = lectures.map(l => l.id)
+   const totalLectures = lectureIds.length
+ 
+@@ -42,7 +42,7 @@ export async function recalculatePerformance(
+       ? supabase.from('quiz_submissions').select('quiz_id').eq('student_id', studentId).in('quiz_id', quizIds)
+       : Promise.resolve({ data: [] }),
+     assignIds.length > 0
+-      ? supabase.from('assignment_submissions').select('assignment_id', ).eq('student_id', studentId).in('assignment_id', assignIds).not('grade', 'is', null)
++      ? supabase.from('assignment_submissions').select('assignment_id').eq('student_id', studentId).in('assignment_id', assignIds).not('grade', 'is', null)
+       : Promise.resolve({ data: [] }),
+   ])
+ 
+@@ -66,13 +66,6 @@ export async function recalculatePerformance(
+     ? Math.round((completedItems / totalItems) * 100)
+     : 0
+ 
+-  console.log('recalculate:', {
+-    totalLectures, totalQuizzes, totalAssignments,
+-    submittedQuizzes, gradedAssignments,
+-    overallPercent, certificateUnlocked,
+-    enrollmentId: enrollment.id,
+-  })
+-
+   // 7. Update performance
+   const { error } = await supabase
+     .from('performance')
+@@ -83,5 +76,9 @@ export async function recalculatePerformance(
+     })
+     .eq('enrollment_id', enrollment.id)
+ 
+-  if (error) console.error('performance update error:', error)
++  if (error) {
++    console.error('performance update error:', error.message)
++    return null
++  }
++  return { percent: overallPercent, certificateUnlocked }
+ }
+\ No newline at end of file
+diff --git a/src/lib/supabase/admin.ts b/src/lib/supabase/admin.ts
+new file mode 100644
+index 0000000..e56a5c5
+--- /dev/null
++++ b/src/lib/supabase/admin.ts
+@@ -0,0 +1,17 @@
++import 'server-only'
++import { createClient } from '@supabase/supabase-js'
++
++/**
++ * Service-role client. Bypasses Row Level Security, so only call it from
++ * server code AFTER the caller has been authorized (see requireAdmin()).
++ */
++export function createAdminClient() {
++  const url = process.env.NEXT_PUBLIC_SUPABASE_URL
++  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
++  if (!url || !key) {
++    throw new Error('Supabase service role is not configured')
++  }
++  return createClient(url, key, {
++    auth: { autoRefreshToken: false, persistSession: false },
++  })
++}
+diff --git a/src/lib/supabase/server.ts b/src/lib/supabase/server.ts
+index 60c5f71..aca4dc2 100644
+--- a/src/lib/supabase/server.ts
++++ b/src/lib/supabase/server.ts
+@@ -1,12 +1,20 @@
+ import { createServerClient } from '@supabase/ssr'
+ import { cookies } from 'next/headers'
+ 
++/**
++ * Cookie-bound Supabase client that acts as the signed-in user and is subject
++ * to Row Level Security. It uses the public anon key on purpose: the service
++ * role key must never be the fallback for anonymous requests.
++ *
++ * For operations that genuinely need to bypass RLS, use createAdminClient()
++ * from '@/lib/supabase/admin' after an explicit authorization check.
++ */
+ export async function createClient() {
+   const cookieStore = await cookies()
+ 
+   return createServerClient(
+     process.env.NEXT_PUBLIC_SUPABASE_URL!,
+-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
++    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+     {
+       cookies: {
+         getAll() {
+@@ -24,4 +32,4 @@ export async function createClient() {
+       },
+     }
+   )
+-}
+\ No newline at end of file
++}
+diff --git a/src/lib/utils.ts b/src/lib/utils.ts
+index e69de29..5f4dae2 100644
+--- a/src/lib/utils.ts
++++ b/src/lib/utils.ts
+@@ -0,0 +1,49 @@
++/** Escape a value for safe interpolation into HTML (email templates, etc). */
++export function escapeHtml(value: unknown): string {
++  return String(value ?? "")
++    .replace(/&/g, "&amp;")
++    .replace(/</g, "&lt;")
++    .replace(/>/g, "&gt;")
++    .replace(/"/g, "&quot;")
++    .replace(/'/g, "&#39;");
++}
++
++/**
++ * Returns the URL only if it is a well-formed http(s) URL, otherwise null.
++ * Use before putting any database-sourced or user-supplied value in an href.
++ */
++export function safeHttpUrl(value: string | null | undefined): string | null {
++  if (!value) return null;
++  try {
++    const url = new URL(value.trim());
++    return url.protocol === "https:" || url.protocol === "http:"
++      ? url.toString()
++      : null;
++  } catch {
++    return null;
++  }
++}
++
++/** Same as safeHttpUrl but https only (used for meeting links). */
++export function safeHttpsUrl(value: string | null | undefined): string | null {
++  const url = safeHttpUrl(value);
++  return url && url.startsWith("https://") ? url : null;
++}
++
++/** Only same-site relative paths are allowed as notification deep links. */
++export function safeInternalPath(value: unknown): string | null {
++  if (typeof value !== "string") return null;
++  const v = value.trim();
++  if (!v.startsWith("/") || v.startsWith("//") || v.includes("\\")) return null;
++  if (v.length > 300) return null;
++  return v;
++}
++
++/** Canonical public site URL (accepts either env name that was used before). */
++export function siteUrl(): string {
++  const raw =
++    process.env.NEXT_PUBLIC_SITE_URL ||
++    process.env.NEXT_PUBLIC_APP_URL ||
++    "https://rasekh.pk";
++  return raw.replace(/\/+$/, "");
++}
+diff --git a/src/proxy.ts b/src/proxy.ts
+index 454e72a..f12f0d8 100644
+--- a/src/proxy.ts
++++ b/src/proxy.ts
+@@ -1,6 +1,21 @@
+ import { createServerClient } from '@supabase/ssr'
+ import { NextResponse, type NextRequest } from 'next/server'
+ 
++// Sub-admins only reach the admin sections they have been granted. This mirrors
++// the sidebar in src/app/admin/layout.tsx, but is enforced on the server so that
++// typing the URL does not bypass it.
++const ADMIN_SECTION_PERMISSIONS: Array<[prefix: string, permission: string]> = [
++  ['/admin/batches', 'manage_courses'],
++  ['/admin/students', 'manage_students'],
++  ['/admin/registrations', 'view_registrations'],
++  ['/admin/newsletter', 'manage_newsletters'],
++  ['/admin/settings', 'manage_site_settings'],
++]
++
++function matchesSection(path: string, prefix: string) {
++  return path === prefix || path.startsWith(prefix + '/')
++}
++
+ export async function proxy(request: NextRequest) {
+   let supabaseResponse = NextResponse.next({ request })
+ 
+@@ -30,25 +45,39 @@ export async function proxy(request: NextRequest) {
+ 
+   const path = request.nextUrl.pathname
+ 
+-  // Not logged in → redirect to login
++  // Not logged in: redirect to login
+   if (!user && (path.startsWith('/dashboard') || path.startsWith('/admin'))) {
+     return NextResponse.redirect(new URL('/login', request.url))
+   }
+ 
+-  // Logged in but accessing /admin → check if actually admin
++  // Logged in but accessing /admin: check if actually admin
+   if (user && path.startsWith('/admin')) {
+     const { data: profile } = await supabase
+       .from('profiles')
+-      .select('role')
++      .select('role, admin_role, permissions')
+       .eq('id', user.id)
+       .single()
+ 
+     if (profile?.role !== 'admin') {
+       return NextResponse.redirect(new URL('/dashboard', request.url))
+     }
++
++    // Same default as the admin UI: a missing admin_role counts as super admin.
++    const isSuperAdmin = (profile.admin_role ?? 'super_admin') === 'super_admin'
++
++    if (!isSuperAdmin) {
++      const permissions = (profile.permissions ?? {}) as Record<string, boolean>
++      const superOnly = matchesSection(path, '/admin/sub-admins')
++      const section = ADMIN_SECTION_PERMISSIONS.find(([prefix]) =>
++        matchesSection(path, prefix)
++      )
++      if (superOnly || (section && permissions[section[1]] !== true)) {
++        return NextResponse.redirect(new URL('/admin', request.url))
++      }
++    }
+   }
+ 
+-  // Already logged in, trying to visit login/register → redirect to dashboard
++  // Already logged in, trying to visit login/register: redirect to dashboard
+   if (user && (path === '/login' || path === '/register')) {
+     const { data: profile } = await supabase
+       .from('profiles')
+diff --git a/supabase/README.md b/supabase/README.md
+new file mode 100644
+index 0000000..5f6c1c3
+--- /dev/null
++++ b/supabase/README.md
+@@ -0,0 +1,23 @@
++# Database changes
++
++Run these in the Supabase SQL editor, in order:
++
++1. `001_batch_sessions_and_access_control.sql` - **before** deploying. Adds the `batch_sessions` table, batch-targeted notifications, and tightens policies on notifications, client leads, profiles and registration uploads.
++2. Deploy the app.
++3. `002_make_registrations_bucket_private.sql` - after deploying.
++4. `003_lock_down_performance_OPTIONAL.sql` - after deploying; read the header first.
++
++## Review the rest of your policies
++
++The repo does not contain the policies for the other tables, so they could not be audited from code. Run this and check that no table lets students write where they should not (profiles, enrollments, performance, quiz_submissions, reviews, registrations, newsletter_subscribers):
++
++```sql
++select schemaname, tablename, policyname, cmd, roles, qual, with_check
++from pg_policies
++where schemaname in ('public', 'storage')
++order by tablename, policyname;
++```
++
++## Environment variables
++
++`SUPABASE_SERVICE_ROLE_KEY`, `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `RESEND_API_KEY`, `NEXT_PUBLIC_SITE_URL` (the old `NEXT_PUBLIC_APP_URL` still works as a fallback).
+diff --git a/supabase/migrations/001_batch_sessions_and_access_control.sql b/supabase/migrations/001_batch_sessions_and_access_control.sql
+new file mode 100644
+index 0000000..923ed24
+--- /dev/null
++++ b/supabase/migrations/001_batch_sessions_and_access_control.sql
+@@ -0,0 +1,241 @@
++-- =============================================================================
++-- 001  Batch session links + access-control fixes
++-- Safe to re-run. Run in the Supabase SQL editor BEFORE deploying the new code.
++-- =============================================================================
++
++-- ── Helper functions ──────────────────────────────────────────────────────────
++create or replace function public.is_admin()
++returns boolean
++language sql stable security definer set search_path = public as $$
++  select exists (
++    select 1 from public.profiles
++    where id = auth.uid() and role = 'admin'
++  );
++$$;
++
++create or replace function public.is_super_admin()
++returns boolean
++language sql stable security definer set search_path = public as $$
++  select exists (
++    select 1 from public.profiles
++    where id = auth.uid()
++      and role = 'admin'
++      and coalesce(admin_role, 'super_admin') = 'super_admin'
++  );
++$$;
++
++create or replace function public.is_enrolled_in_batch(p_batch uuid)
++returns boolean
++language sql stable security definer set search_path = public as $$
++  select exists (
++    select 1 from public.enrollments
++    where student_id = auth.uid() and batch_id = p_batch
++  );
++$$;
++
++revoke all on function public.is_admin()                    from public, anon;
++revoke all on function public.is_super_admin()              from public, anon;
++revoke all on function public.is_enrolled_in_batch(uuid)    from public, anon;
++grant execute on function public.is_admin()                 to authenticated;
++grant execute on function public.is_super_admin()           to authenticated;
++grant execute on function public.is_enrolled_in_batch(uuid) to authenticated;
++
++-- ── batch_sessions: one row per live session (meeting link) of a batch ───────
++create table if not exists public.batch_sessions (
++  id           uuid primary key default gen_random_uuid(),
++  batch_id     uuid not null references public.batches(id) on delete cascade,
++  title        text not null check (char_length(title) between 1 and 150),
++  meeting_url  text not null check (
++                 meeting_url ~* '^https://[^[:space:]]+$'
++                 and char_length(meeting_url) <= 2048),
++  starts_at    timestamptz not null,
++  notes        text check (notes is null or char_length(notes) <= 500),
++  created_by   uuid references auth.users(id) on delete set null,
++  created_at   timestamptz not null default now(),
++  updated_at   timestamptz not null default now()
++);
++
++create index if not exists batch_sessions_batch_starts_idx
++  on public.batch_sessions (batch_id, starts_at);
++
++alter table public.batch_sessions enable row level security;
++
++-- Explicit table privileges (RLS below decides which rows).
++grant select on public.batch_sessions to authenticated;
++grant all    on public.batch_sessions to service_role;
++
++-- Students see sessions only for batches they are enrolled in; admins see all.
++-- There are deliberately NO insert/update/delete policies: all writes go
++-- through /api/admin/batch-sessions, which checks the admin's permission and
++-- uses the service role.
++drop policy if exists "Read sessions of my batches" on public.batch_sessions;
++create policy "Read sessions of my batches"
++  on public.batch_sessions for select to authenticated
++  using (public.is_admin() or public.is_enrolled_in_batch(batch_id));
++
++-- ── notifications: optional batch targeting + safe "mark read" ───────────────
++alter table public.notifications
++  add column if not exists batch_id uuid references public.batches(id) on delete cascade;
++
++create index if not exists notifications_batch_idx on public.notifications (batch_id);
++
++alter table public.notifications enable row level security;
++
++-- Old policies let ANY signed-in user insert notifications and edit any column
++-- of any notification. Replace them.
++drop policy if exists "Students can read notifications" on public.notifications;
++drop policy if exists "Admins can insert notifications" on public.notifications;
++drop policy if exists "Admins can update notifications" on public.notifications;
++drop policy if exists "Students can mark read"          on public.notifications;
++drop policy if exists "Read notifications for my batches" on public.notifications;
++
++create policy "Read notifications for my batches"
++  on public.notifications for select to authenticated
++  using (
++    batch_id is null
++    or public.is_admin()
++    or public.is_enrolled_in_batch(batch_id)
++  );
++-- No insert/update policy: the server inserts with the service role, and
++-- students mark notifications read through the functions below.
++
++create or replace function public.mark_notification_read(p_id uuid)
++returns void
++language sql security definer set search_path = public as $$
++  update public.notifications n
++     set read_by = array_append(n.read_by, auth.uid())
++   where n.id = p_id
++     and auth.uid() is not null
++     and not (auth.uid() = any (n.read_by))
++     and (n.batch_id is null
++          or public.is_enrolled_in_batch(n.batch_id)
++          or public.is_admin());
++$$;
++
++create or replace function public.mark_all_notifications_read()
++returns void
++language sql security definer set search_path = public as $$
++  update public.notifications n
++     set read_by = array_append(n.read_by, auth.uid())
++   where auth.uid() is not null
++     and not (auth.uid() = any (n.read_by))
++     and (n.batch_id is null
++          or public.is_enrolled_in_batch(n.batch_id)
++          or public.is_admin());
++$$;
++
++revoke all on function public.mark_notification_read(uuid)   from public, anon;
++revoke all on function public.mark_all_notifications_read()  from public, anon;
++grant execute on function public.mark_notification_read(uuid)  to authenticated;
++grant execute on function public.mark_all_notifications_read() to authenticated;
++
++-- Make sure the bell's realtime subscription keeps working.
++do $$
++begin
++  if not exists (
++    select 1 from pg_publication_tables
++    where pubname = 'supabase_realtime'
++      and schemaname = 'public' and tablename = 'notifications'
++  ) then
++    alter publication supabase_realtime add table public.notifications;
++  end if;
++end $$;
++
++-- Live updates for the student "Live Sessions" card.
++do $$
++begin
++  if not exists (
++    select 1 from pg_publication_tables
++    where pubname = 'supabase_realtime'
++      and schemaname = 'public' and tablename = 'batch_sessions'
++  ) then
++    alter publication supabase_realtime add table public.batch_sessions;
++  end if;
++end $$;
++
++-- ── client_leads: only admins may read / change / delete ─────────────────────
++alter table public.client_leads enable row level security;
++
++drop policy if exists "Anyone can submit a lead"          on public.client_leads;
++drop policy if exists "Admins can read leads"             on public.client_leads;
++drop policy if exists "Admins can update lead status"     on public.client_leads;
++drop policy if exists "Admins can update leads"           on public.client_leads;
++drop policy if exists "Admins can delete leads"           on public.client_leads;
++
++create policy "Anyone can submit a lead"
++  on public.client_leads for insert to anon, authenticated
++  with check (
++    status = 'new'
++    and char_length(name)  between 1 and 200
++    and char_length(email) between 3 and 320
++    and (phone    is null or char_length(phone)    <= 40)
++    and (business is null or char_length(business) <= 200)
++    and (message  is null or char_length(message)  <= 4000)
++  );
++
++create policy "Admins can read leads"
++  on public.client_leads for select to authenticated
++  using (public.is_admin());
++
++create policy "Admins can update leads"
++  on public.client_leads for update to authenticated
++  using (public.is_admin()) with check (public.is_admin());
++
++create policy "Admins can delete leads"
++  on public.client_leads for delete to authenticated
++  using (public.is_admin());
++
++do $$
++begin
++  if not exists (select 1 from pg_constraint where conname = 'client_leads_status_check') then
++    alter table public.client_leads
++      add constraint client_leads_status_check
++      check (status in ('new', 'contacted', 'closed')) not valid;
++  end if;
++end $$;
++
++-- ── profiles: stop users from granting themselves admin rights ───────────────
++-- Even if a profiles UPDATE/INSERT policy lets users write their own row, this
++-- trigger rejects changes to role / admin_role / permissions unless the caller
++-- is a super admin (or the change comes from the service role / SQL editor).
++create or replace function public.protect_profile_privileges()
++returns trigger
++language plpgsql security definer set search_path = public as $$
++begin
++  if auth.role() = 'authenticated' and not public.is_super_admin() then
++    if tg_op = 'INSERT' then
++      if new.role is distinct from 'student'
++         or new.admin_role is not null
++         or coalesce(new.permissions::text, '{}') not in ('{}', 'null') then
++        raise exception 'Not allowed to set privileged profile fields';
++      end if;
++    elsif new.role is distinct from old.role
++       or new.admin_role is distinct from old.admin_role
++       or new.permissions::text is distinct from old.permissions::text then
++      raise exception 'Not allowed to change privileged profile fields';
++    end if;
++  end if;
++  return new;
++end $$;
++
++drop trigger if exists protect_profile_privileges on public.profiles;
++create trigger protect_profile_privileges
++  before insert or update on public.profiles
++  for each row execute function public.protect_profile_privileges();
++
++-- ── Storage: registration uploads ────────────────────────────────────────────
++-- Visitors may upload (never overwrite) into receipts/ or id-proofs/;
++-- only admins can read files back (through signed URLs).
++drop policy if exists "Registration uploads: anyone can add"  on storage.objects;
++drop policy if exists "Registration uploads: admins can read" on storage.objects;
++
++create policy "Registration uploads: anyone can add"
++  on storage.objects for insert to anon, authenticated
++  with check (
++    bucket_id = 'registrations'
++    and (storage.foldername(name))[1] in ('receipts', 'id-proofs')
++  );
++
++create policy "Registration uploads: admins can read"
++  on storage.objects for select to authenticated
++  using (bucket_id = 'registrations' and public.is_admin());
+diff --git a/supabase/migrations/002_make_registrations_bucket_private.sql b/supabase/migrations/002_make_registrations_bucket_private.sql
+new file mode 100644
+index 0000000..4873f6c
+--- /dev/null
++++ b/supabase/migrations/002_make_registrations_bucket_private.sql
+@@ -0,0 +1,8 @@
++-- =============================================================================
++-- 002  Make the registrations bucket private
++-- Run this AFTER the new code is deployed. B-Forms / Smart Cards of students
++-- under 16 and payment receipts were reachable by anyone who had (or guessed)
++-- the public URL. After this step they are only reachable through short-lived
++-- signed URLs generated for admins on the Registrations page.
++-- =============================================================================
++update storage.buckets set public = false where id = 'registrations';
+diff --git a/supabase/migrations/003_lock_down_performance_OPTIONAL.sql b/supabase/migrations/003_lock_down_performance_OPTIONAL.sql
+new file mode 100644
+index 0000000..898949f
+--- /dev/null
++++ b/supabase/migrations/003_lock_down_performance_OPTIONAL.sql
+@@ -0,0 +1,38 @@
++-- =============================================================================
++-- 003  OPTIONAL - only students' *reads* of the performance table remain.
++-- Run AFTER the new code is deployed. Performance rows (percent and
++-- certificate_unlocked) are now recalculated on the server by
++-- /api/recalculate-performance, so students no longer need write access.
++-- Without this step a student can still PATCH their own row from the browser
++-- console and unlock their certificate.
++--
++-- Review first:  select policyname, cmd, roles, qual, with_check
++--                  from pg_policies where tablename = 'performance';
++-- =============================================================================
++do $$
++declare p record;
++begin
++  for p in
++    select policyname from pg_policies
++    where schemaname = 'public' and tablename = 'performance'
++  loop
++    execute format('drop policy %I on public.performance', p.policyname);
++  end loop;
++end $$;
++
++alter table public.performance enable row level security;
++
++create policy "Students read own performance"
++  on public.performance for select to authenticated
++  using (
++    public.is_admin()
++    or exists (
++      select 1 from public.enrollments e
++      where e.id = performance.enrollment_id and e.student_id = auth.uid()
++    )
++  );
++
++-- Admins create the row when they enrol a student (done from the admin UI).
++create policy "Admins manage performance"
++  on public.performance for all to authenticated
++  using (public.is_admin()) with check (public.is_admin());
+-- 
+2.43.0
+
