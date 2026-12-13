@@ -3,7 +3,7 @@ import { siteUrl } from '@/lib/utils'
 export const SITE_NAME = 'Rasekh'
 export const SITE_TAGLINE = 'Crack the Code. Break the Bias.'
 export const SITE_DESCRIPTION =
-  'Women-only tech education in Pakistan: Web Development, Cyber Security and Programming courses, live classes and affordable fees. From zero to confident practitioner.'
+  'Women-only tech education for Muslimahs around the world: Web Development, Cyber Security and Programming courses, live classes and affordable fees. From zero to confident practitioner.'
 
 /** 1200x630 share banners (WhatsApp, Instagram, Facebook, X, LinkedIn). */
 export const OG = {

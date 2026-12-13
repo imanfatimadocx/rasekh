@@ -4,24 +4,25 @@ import JsonLd from '@/components/JsonLd'
 import { OG, ogImage, absoluteUrl, SITE_DESCRIPTION } from '@/lib/seo'
 
 export const metadata: Metadata = {
-  title: { absolute: 'Rasekh | Women-Only Tech Education in Pakistan' },
+  title: { absolute: 'Rasekh | Tech Education for Muslimahs Worldwide' },
   description:
-    'Learn Web Development, Cybersecurity, or Programming from scratch. Women-only batches, affordable fees, live classes. Based in Pakistan.',
+    'Learn Web Development, Cybersecurity, or Programming from scratch. Women-only batches, affordable fees, live classes. Made for Muslimahs around the world.',
   keywords: [
-    'women in tech Pakistan',
-    'cybersecurity course Pakistan',
-    'web development course Pakistan',
-    'girls coding Pakistan',
+    'Muslimah tech education',
+    'women in tech',
+    'cybersecurity course for women',
+    'web development course for women',
+    'Muslim women coding',
     'Rasekh',
   ],
   alternates: { canonical: '/' },
   openGraph: {
     title: 'Rasekh | Crack the Code. Break the Bias.',
     description:
-      'Women-only tech education. Web Dev, Cyber Security and Programming courses for Pakistani girls, from zero to confident practitioner.',
+      'Women-only tech education. Web Dev, Cyber Security and Programming courses for Muslimahs worldwide, from zero to confident practitioner.',
     url: '/',
     type: 'website',
-    images: ogImage(OG.home, 'Rasekh: women-only tech education in Pakistan'),
+    images: ogImage(OG.home, 'Rasekh: tech education for Muslimahs worldwide'),
   },
   twitter: { card: 'summary_large_image', images: [OG.home] },
 }
@@ -42,7 +43,8 @@ export default function HomePage() {
               image: absoluteUrl(OG.home),
               description: SITE_DESCRIPTION,
               slogan: 'Crack the Code. Break the Bias.',
-              areaServed: 'PK',
+              audience: { '@type': 'Audience', audienceType: 'Muslim women and girls' },
+              areaServed: 'Worldwide',
               knowsAbout: ['Web Development', 'Cyber Security', 'Programming'],
             },
             {

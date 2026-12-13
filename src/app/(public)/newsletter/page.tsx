@@ -8,12 +8,12 @@ export const revalidate = 300
 export const metadata: Metadata = {
   title: 'Newsletter: A Letter For You',
   description:
-    'A Letter For You is the monthly Rasekh newsletter: notes on technology, digital safety and community for women and girls in Pakistan.',
+    'A Letter For You is the monthly Rasekh newsletter: notes on technology, digital safety and community for Muslimahs around the world.',
   alternates: { canonical: '/newsletter' },
   openGraph: {
     title: 'A Letter For You | Rasekh Newsletter',
     description:
-      'Monthly notes on technology, digital safety and community for women and girls in Pakistan.',
+      'Monthly notes on technology, digital safety and community for Muslimahs around the world.',
     url: '/newsletter',
     type: 'website',
     images: ogImage(OG.newsletter, 'A Letter For You: the Rasekh newsletter'),

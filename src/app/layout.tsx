@@ -26,11 +26,11 @@ export const metadata: Metadata = {
   },
   openGraph: {
     siteName: SITE_NAME,
-    locale: "en_PK",
+    locale: "en",
     type: "website",
     title: `${SITE_NAME} | ${SITE_TAGLINE}`,
     description: SITE_DESCRIPTION,
-    images: ogImage(OG.home, "Rasekh: women-only tech education in Pakistan"),
+    images: ogImage(OG.home, "Rasekh: tech education for Muslimahs worldwide"),
   },
   twitter: {
     card: "summary_large_image",
