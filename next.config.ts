@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Private areas: never index, even if a link leaks.
+      ...["/admin/:path*", "/dashboard/:path*"].map((source) => ({
+        source,
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      })),
       // Let browsers pick up service worker updates immediately.
       {
         source: "/sw.js",
