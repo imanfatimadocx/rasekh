@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import ServicesClient from './_services-client'
+import { OG, ogImage } from '@/lib/seo'
 
 export const metadata: Metadata = {
   title: 'Courses & Services',
@@ -7,13 +8,12 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'Courses & Services - Rasekh',
     description: 'Beginner and advanced tech courses for Pakistani women. No experience required. Web Dev, Cyber Security, Programming & AI.',
-    url: 'https://rasekh.pk/services',
-    siteName: 'Rasekh',
-    images: [{ url: '/images/og-image.jpg', width: 1200, height: 630, alt: 'Rasekh courses and services' }],
-    locale: 'en_PK',
+    url: '/services',
     type: 'website',
+    images: ogImage(OG.services, 'Rasekh courses and services'),
   },
-  alternates: { canonical: 'https://rasekh.pk/services' },
+  twitter: { card: 'summary_large_image', images: [OG.services] },
+  alternates: { canonical: '/services' },
 }
 
 export default function ServicesPage() {
